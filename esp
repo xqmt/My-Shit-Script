@@ -37,7 +37,9 @@ local env = (getgenv or getfenv)()
 if env.SensoryESP_Unload then
 	pcall(env.SensoryESP_Unload)
 end
-if env.sensory_esp_ui and type(env.sensory_esp_ui.unload) == "function" then
+if env.sensory_esp_ui and type(env.sensory_esp_ui.Unload) == "function" then
+	pcall(function() env.sensory_esp_ui:Unload() end)
+elseif env.sensory_esp_ui and type(env.sensory_esp_ui.unload) == "function" then
 	pcall(function() env.sensory_esp_ui:unload() end)
 end
 
@@ -136,8 +138,8 @@ local ESPConfig = {
 	LocalPlayer = true,
 	LimitFPS = 70,
 	DynamicBoxes = true,
-	DynamicBoxesCheap = true,
-	DynamicBoxesIncludeAll = true,
+	DynamicBoxesCheap = false,
+	DynamicBoxesIncludeAll = false,
 	VisibilityCheckRate = 0.3,
 	Boxes = true,
 	BoxType = "Normal",
@@ -184,6 +186,7 @@ local ESPConfig = {
 		}
 	},
 	Names = true,
+	NameStyle = { "Username" },
 	TextSize = SMALLEST_PIXEL_SIZE,
 	TextColor = Color3.fromRGB(255, 255, 255),
 	TextOutline = true,
@@ -226,12 +229,23 @@ local ESPConfig = {
 		OutlineStyle = "Full",
 		Font = TARGET_FONT_NAME,
 		TextSize = SMALLEST_PIXEL_SIZE,
-		Options = { Idle = true, Moving = true, Jumping = true, Swimming = true },
+		Options = { Idle = true, Moving = true, Jumping = true, Swimming = true, Forcefield = true },
 		Colors = {
 			Idle = Color3.fromRGB(255, 255, 255),
 			Moving = Color3.fromRGB(255, 255, 255),
 			Jumping = Color3.fromRGB(255, 255, 255),
 			Swimming = Color3.fromRGB(65, 65, 255),
+			Forcefield = Color3.fromRGB(0, 220, 255),
+		},
+		Gradient = {
+			Enabled = false,
+			Color1 = Color3.fromRGB(255, 183, 197),
+			Color2 = Color3.fromRGB(0, 255, 255),
+			Color3 = Color3.fromRGB(140, 176, 255),
+			Rotation = 0,
+			Animated = true,
+			Speed = 64,
+			Direction = "Right",
 		}
 	},
 	Skeleton = {
@@ -370,6 +384,55 @@ end
 EnforceSmallestPixelConfig(ESPConfig)
 local DefaultESPConfig = DeepCopy(ESPConfig)
 
+local function NormalizeNameStyle(styleVal)
+	local hasUsername, hasDisplayName = false, false
+	if type(styleVal) == "table" then
+		for k, v in pairs(styleVal) do
+			local entry = type(v) == "string" and v or (v == true and k or nil)
+			if entry then
+				local lower = entry:lower():gsub("%s+", "")
+				if lower == "username" or lower == "user" then
+					hasUsername = true
+				elseif lower == "displayname" or lower == "display" then
+					hasDisplayName = true
+				end
+			end
+		end
+	elseif type(styleVal) == "string" then
+		local lower = styleVal:lower():gsub("%s+", "")
+		if lower == "username" or lower == "user" then
+			hasUsername = true
+		elseif lower == "displayname" or lower == "display" then
+			hasDisplayName = true
+		elseif lower:find("display") and lower:find("user") then
+			hasDisplayName = true
+			hasUsername = true
+		end
+	end
+	if not hasUsername and not hasDisplayName then
+		hasUsername = true
+	end
+	return hasDisplayName, hasUsername
+end
+
+local function FormatPlayerName(username, displayName, styleVal)
+	local cleanUser = tostring(username or "")
+	local cleanDisplay = tostring(displayName or cleanUser)
+	if cleanDisplay == "" then cleanDisplay = cleanUser end
+	local hasDisplay, hasUser = NormalizeNameStyle(styleVal)
+
+	if hasDisplay and hasUser then
+		if cleanDisplay == cleanUser then
+			return cleanUser
+		end
+		return string.format("%s ( %s )", cleanDisplay, cleanUser)
+	elseif hasDisplay then
+		return cleanDisplay
+	else
+		return cleanUser
+	end
+end
+
 local function CompactTeamName(teamName)
 	if type(teamName) ~= "string" or teamName == "" then return "" end
 	local parts = {}
@@ -394,6 +457,36 @@ local function ColorToHex(color)
 	return string.format("#%02X%02X%02X", r, g, b)
 end
 
+local function ApplyUIGradientConfig(grad, gradCfg, nowTime, fallbackColor)
+	if not grad then return end
+	if gradCfg and gradCfg.Enabled then
+		grad.Enabled = true
+		grad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, gradCfg.Color1 or fallbackColor or Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(0.5, gradCfg.Color2 or fallbackColor or Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(1, gradCfg.Color3 or fallbackColor or Color3.fromRGB(255, 255, 255)),
+		})
+		local rot = gradCfg.Rotation or 0
+		if gradCfg.Animated then
+			local dir = gradCfg.Direction == "Left" and -1 or 1
+			rot = (rot + ((nowTime or 0) * (gradCfg.Speed or 64) * dir)) % 360
+		end
+		grad.Rotation = rot
+		return true
+	else
+		grad.Enabled = false
+		return false
+	end
+end
+
+local function FormatDistanceLabel(distanceStuds, unit, studsPerMeter, ending)
+	local resolvedUnit = unit or "Meters"
+	local spm = (type(studsPerMeter) == "number" and studsPerMeter > 0) and studsPerMeter or 3
+	local dVal = resolvedUnit == "Studs" and math.floor(distanceStuds) or math.floor(distanceStuds / spm)
+	local suffix = ending or (resolvedUnit == "Studs" and "st" or "m")
+	return "[ " .. tostring(dVal) .. suffix .. " ]"
+end
+
 local FALLBACK_FONT = Enum.Font.SourceSans
 local SMALLEST_PIXEL_URL = "https://github.com/i77lhm/storage/raw/refs/heads/main/fonts/smallest_pixel-7.ttf"
 
@@ -415,6 +508,15 @@ local SKELETON_BONE_DEFS = {
 	{ "LowerTorso", "RightUpperLeg" },
 	{ "RightUpperLeg", "RightLowerLeg" },
 	{ "RightLowerLeg", "RightFoot" },
+}
+
+local LIMB_PART_NAMES = {
+	"Head",
+	"Torso", "UpperTorso", "LowerTorso",
+	"Left Arm", "LeftArm", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+	"Right Arm", "RightArm", "RightUpperArm", "RightLowerArm", "RightHand",
+	"Left Leg", "LeftLeg", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+	"Right Leg", "RightLeg", "RightUpperLeg", "RightLowerLeg", "RightFoot",
 }
 
 local function GetBonePosition(character, boneName)
@@ -551,6 +653,7 @@ local CreateESPObj = LPHNoVirtualize(function(name)
 		CornerLines = {},
 		CornerOutlines = {},
 		FlagLabels = {},
+		FlagGradients = {},
 		LastVisCheck = 0,
 		CachedModelVisible = true
 	}
@@ -662,12 +765,17 @@ local CreateESPObj = LPHNoVirtualize(function(name)
 	healthText.Visible = false
 	espObj.HealthText = healthText
 
-	for i = 1, 5 do
+	for i = 1, 6 do
 		local flag = Instance.new("TextLabel")
 		SetupLabel(flag)
 		ApplySmallestPixelToLabel(flag, ResolveFontSize())
 		flag.Visible = false
 		espObj.FlagLabels[i] = flag
+
+		local fGrad = Instance.new("UIGradient")
+		fGrad.Enabled = false
+		fGrad.Parent = flag
+		espObj.FlagGradients[i] = fGrad
 	end
 
 	espObj.Bones = {}
@@ -747,7 +855,7 @@ local CreateESPObj = LPHNoVirtualize(function(name)
 	return espObj
 end)
 
-local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, distanceStuds, instance, isCheap, nonHuman, noStatus, configOverride, onScreen)
+local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, distanceStuds, instance, isCheap, nonHuman, noStatus, configOverride, onScreen, rawUsername, rawDisplayName)
 	local cfgCache = {}
 	local function GetCfg(path)
 		local cached = cfgCache[path]
@@ -776,6 +884,11 @@ local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, dist
 		end
 		cfgCache[path] = currentDefault
 		return currentDefault
+	end
+
+	local resolvedName = name
+	if rawUsername and rawUsername ~= "" then
+		resolvedName = FormatPlayerName(rawUsername, rawDisplayName, GetCfg("NameStyle"))
 	end
 
 	local _now = tick()
@@ -976,13 +1089,13 @@ local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, dist
 				espObj.ArrowInner.Visible = true
 
 				local textY = ay + sz + 4
-				if GetCfg("OffScreenArrows.Names.Enabled") and name and name ~= "" then
+				if GetCfg("OffScreenArrows.Names.Enabled") and resolvedName and resolvedName ~= "" then
 					local nTxtSz = ResolveFontSize()
 					local nSide = GetCfg("OffScreenArrows.Names.Side")
 					local nGap = GetCfg("OffScreenArrows.Names.Gap") or 4
 					ApplySmallestPixelToLabel(espObj.ArrowName, nTxtSz)
 					espObj.ArrowName.TextColor3 = GetCfg("OffScreenArrows.Names.Color")
-					espObj.ArrowName.Text = name
+					espObj.ArrowName.Text = resolvedName
 					if nSide == "Top" then
 						espObj.ArrowName.Position = UDim2.new(0, ax - 75, 0, ay - sz - nGap - nTxtSz)
 					elseif nSide == "Left" then
@@ -1003,10 +1116,9 @@ local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, dist
 					local dTxtSz = ResolveFontSize()
 					local dSide = GetCfg("OffScreenArrows.Distance.Side")
 					local dGap = GetCfg("OffScreenArrows.Distance.Gap") or 2
-					local dVal = GetCfg("Distance.Unit") == "Meters" and math.floor(distanceStuds / GetCfg("Distance.StudsPerMeter")) or math.floor(distanceStuds)
 					ApplySmallestPixelToLabel(espObj.ArrowDist, dTxtSz)
 					espObj.ArrowDist.TextColor3 = GetCfg("OffScreenArrows.Distance.Color")
-					espObj.ArrowDist.Text = dVal .. GetCfg("Distance.Ending")
+					espObj.ArrowDist.Text = FormatDistanceLabel(distanceStuds, GetCfg("Distance.Unit"), GetCfg("Distance.StudsPerMeter"), GetCfg("Distance.Ending"))
 					if dSide == "Top" then
 						espObj.ArrowDist.Position = UDim2.new(0, ax - 75, 0, ay - sz - dGap - dTxtSz)
 					elseif dSide == "Left" then
@@ -1047,7 +1159,7 @@ local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, dist
 
 	espObj.Container.Visible = true
 	espObj.Container.ZIndex = nonHuman and 1 or 10
-	if GetCfg("Names") then espObj.Text.Text = name end
+	if GetCfg("Names") then espObj.Text.Text = resolvedName end
 
 	local textOutlineStyle = GetCfg("TextOutlineStyle")
 	if GetCfg("TextOutline") == false then textOutlineStyle = "None" end
@@ -1105,8 +1217,8 @@ local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, dist
 		espObj.HealthText.Visible = false
 		espObj.WeaponText.Visible = false
 		for _, l in ipairs(espObj.FlagLabels) do l.Visible = false end
-		local distVal = GetCfg("Distance.Unit") == "Meters" and math.floor(distanceStuds / GetCfg("Distance.StudsPerMeter")) or math.floor(distanceStuds)
-		espObj.Text.Text = name .. " " .. distVal .. GetCfg("Distance.Ending")
+		for _, g in ipairs(espObj.FlagGradients) do g.Enabled = false end
+		espObj.Text.Text = resolvedName .. " " .. FormatDistanceLabel(distanceStuds, GetCfg("Distance.Unit"), GetCfg("Distance.StudsPerMeter"), GetCfg("Distance.Ending"))
 		espObj.Text.Position = UDim2.new(0, px - 50, 0, py - (textSize / 2))
 		espObj.Text.Visible = GetCfg("Names")
 		espObj.DistanceText.Visible = false
@@ -1177,22 +1289,9 @@ local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, dist
 		fill.Position = UDim2.new(0, x, 0, y)
 		fill.Size = UDim2.new(0, sx, 0, sy)
 		fill.BackgroundTransparency = GetCfg("BoxFill.Transparency")
-		if GetCfg("BoxFill.Gradient.Enabled") then
-			grad.Enabled = true
-			grad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, GetCfg("BoxFill.Gradient.Color1")),
-				ColorSequenceKeypoint.new(0.5, GetCfg("BoxFill.Gradient.Color2")),
-				ColorSequenceKeypoint.new(1, GetCfg("BoxFill.Gradient.Color3"))
-			})
-			local rot = GetCfg("BoxFill.Gradient.Rotation")
-			if GetCfg("BoxFill.Gradient.Animated") then
-				local dir = GetCfg("BoxFill.Gradient.Direction") == "Left" and -1 or 1
-				rot = (rot + (_now * GetCfg("BoxFill.Gradient.Speed") * dir)) % 360
-			end
-			grad.Rotation = rot
+		if ApplyUIGradientConfig(grad, GetCfg("BoxFill.Gradient"), _now, GetCfg("BoxFill.Color")) then
 			fill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		else
-			grad.Enabled = false
 			fill.BackgroundColor3 = GetCfg("BoxFill.Color")
 		end
 	else
@@ -1225,7 +1324,7 @@ local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, dist
 		if GetCfg("FriendlyIndicator.Position") == "Left" then table.insert(leftTags, friendlyTag) else table.insert(rightTags, friendlyTag) end
 	end
 
-	local finalNameText = name
+	local finalNameText = resolvedName
 	if #leftTags > 0 then finalNameText = table.concat(leftTags, " ") .. " " .. finalNameText end
 	if #rightTags > 0 then finalNameText = finalNameText .. " " .. table.concat(rightTags, " ") end
 
@@ -1241,8 +1340,7 @@ local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, dist
 	if GetCfg("Distance.Enabled") then
 		espObj.DistanceText.Visible = true
 		espObj.DistanceText.Position = UDim2.new(0, px - 50, 0, currentBottomY)
-		local distVal = GetCfg("Distance.Unit") == "Meters" and math.floor(distanceStuds / GetCfg("Distance.StudsPerMeter")) or math.floor(distanceStuds)
-		espObj.DistanceText.Text = distVal .. GetCfg("Distance.Ending")
+		espObj.DistanceText.Text = FormatDistanceLabel(distanceStuds, GetCfg("Distance.Unit"), GetCfg("Distance.StudsPerMeter"), GetCfg("Distance.Ending"))
 		currentBottomY = currentBottomY + distTextSize + (GetCfg("Weapon.Gap") or 0)
 	else
 		espObj.DistanceText.Visible = false
@@ -1374,17 +1472,25 @@ local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, dist
 	end
 
 	for _, label in ipairs(espObj.FlagLabels) do label.Visible = false end
+	for _, fGrad in ipairs(espObj.FlagGradients) do fGrad.Enabled = false end
+
 	if GetCfg("Flags.Enabled") and instance:IsA("Model") and not noStatus and humanoid then
 		local state = humanoid:GetState()
 		local isMoving = humanoid.MoveDirection.Magnitude > 0
 		local isJumping = (state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.FallingDown or state == Enum.HumanoidStateType.Freefall)
 		local isSwimming = state == Enum.HumanoidStateType.Swimming
+		local hasForcefield = instance:FindFirstChildWhichIsA("ForceField") ~= nil
 		local flagTextSize = ResolveFontSize()
 		local flagTextGap = GetCfg("Flags.TextGap")
 		local flagGap = GetCfg("Flags.Gap") or 2
 		local flagSideGap = GetCfg("Flags.SideGap")
 		local flagPosition = GetCfg("Flags.Position")
+		local flagGradCfg = GetCfg("Flags.Gradient")
 		local flags = {}
+
+		if hasForcefield and GetCfg("Flags.Options.Forcefield") then
+			table.insert(flags, { text = "Forcefield", color = GetCfg("Flags.Colors.Forcefield") or Color3.fromRGB(0, 220, 255) })
+		end
 
 		if isMoving and isJumping and GetCfg("Flags.Options.Moving") and GetCfg("Flags.Options.Jumping") then
 			table.insert(flags, { text = "Moving & Jumping", color = GetCfg("Flags.Colors.Moving") })
@@ -1404,10 +1510,12 @@ local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, dist
 
 		for i, data in ipairs(flags) do
 			local label = espObj.FlagLabels[i]
+			local fGrad = espObj.FlagGradients[i]
 			if label then
 				label.Visible = true
 				label.Text = data.text
-				label.TextColor3 = data.color
+				local hasFlagGrad = ApplyUIGradientConfig(fGrad, flagGradCfg, _now, data.color)
+				label.TextColor3 = hasFlagGrad and Color3.fromRGB(255, 255, 255) or data.color
 				ApplySmallestPixelToLabel(label, flagTextSize)
 				label.TextXAlignment = isRight and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right
 				label.Position = UDim2.new(0, fx, 0, fy + (i - 1) * (flagTextSize + flagTextGap))
@@ -1451,81 +1559,87 @@ local UpdateESPObj = LPHNoVirtualize(function(espObj, position, size, name, dist
 	end
 end)
 
+local function CollectCharacterLimbParts(instance)
+	local parts = {}
+	if not instance:IsA("Model") then
+		if instance:IsA("BasePart") and not IsMeshChamArtifact(instance) then
+			table.insert(parts, instance)
+		end
+		return parts
+	end
+
+	local seen = {}
+	for _, limbName in ipairs(LIMB_PART_NAMES) do
+		local limb = instance:FindFirstChild(limbName)
+		if limb and limb:IsA("BasePart") and not seen[limb] and not IsMeshChamArtifact(limb) then
+			if ESPConfig.DynamicBoxesIncludeAll or limb.Transparency < 1 then
+				seen[limb] = true
+				table.insert(parts, limb)
+			end
+		end
+	end
+
+	if #parts == 0 then
+		for _, child in ipairs(instance:GetChildren()) do
+			if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" and not seen[child] and not IsMeshChamArtifact(child) then
+				if ESPConfig.DynamicBoxesIncludeAll or child.Transparency < 1 then
+					seen[child] = true
+					table.insert(parts, child)
+				end
+			end
+		end
+	end
+
+	return parts
+end
+
 local Get2DBoundingBox = LPHNoVirtualize(function(instance)
 	local rootPart
 	if instance:IsA("Model") then
-		rootPart = instance:FindFirstChild("HumanoidRootPart") or instance:FindFirstChild("Torso") or instance.PrimaryPart or instance:FindFirstChildWhichIsA("BasePart")
+		rootPart = instance:FindFirstChild("HumanoidRootPart") or instance:FindFirstChild("Torso") or instance:FindFirstChild("UpperTorso") or instance.PrimaryPart or instance:FindFirstChildWhichIsA("BasePart")
 	elseif instance:IsA("BasePart") then
 		rootPart = instance
 	end
 	if not rootPart then return false, nil, nil end
-	local position, onScreen = Camera:WorldToViewportPoint(rootPart.Position)
-	if not onScreen then return false, nil, nil end
 
-	if not ESPConfig.DynamicBoxes then
-		local humanoid = instance:IsA("Model") and instance:FindFirstChild("Humanoid")
-		if humanoid then
-			local isR6 = humanoid.RigType == Enum.HumanoidRigType.R6
-			local top2D = Camera:WorldToViewportPoint(rootPart.Position + Vector3.new(0, isR6 and 2.8 or 3.0, 0))
-			local bottom2D = Camera:WorldToViewportPoint(rootPart.Position - Vector3.new(0, isR6 and 3.0 or 3.5, 0))
-			local height = math.abs(top2D.Y - bottom2D.Y)
-			return true, Vector2.new(position.X, (top2D.Y + bottom2D.Y) / 2), Vector2.new(height * 0.65, height)
-		end
-		local cf, size = instance:IsA("Model") and instance:GetBoundingBox() or (instance.CFrame and instance.Size)
-		local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
-		local corners = {
-			cf * Vector3.new(size.X / 2, size.Y / 2, size.Z / 2), cf * Vector3.new(-size.X / 2, size.Y / 2, size.Z / 2),
-			cf * Vector3.new(size.X / 2, -size.Y / 2, size.Z / 2), cf * Vector3.new(-size.X / 2, -size.Y / 2, size.Z / 2),
-			cf * Vector3.new(size.X / 2, size.Y / 2, -size.Z / 2), cf * Vector3.new(-size.X / 2, size.Y / 2, -size.Z / 2),
-			cf * Vector3.new(size.X / 2, -size.Y / 2, -size.Z / 2), cf * Vector3.new(-size.X / 2, -size.Y / 2, -size.Z / 2),
-		}
-		for _, corner in ipairs(corners) do
-			local sp = Camera:WorldToViewportPoint(corner)
-			if sp.X < minX then minX = sp.X end
-			if sp.X > maxX then maxX = sp.X end
-			if sp.Y < minY then minY = sp.Y end
-			if sp.Y > maxY then maxY = sp.Y end
-		end
-		return true, Vector2.new((minX + maxX) / 2, (minY + maxY) / 2), Vector2.new(maxX - minX, maxY - minY)
-	else
-		local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
-		local parts = {}
-		if instance:IsA("Model") then
-			local includeAll = ESPConfig.DynamicBoxesIncludeAll
-			for _, v in ipairs(instance:GetChildren()) do
-				if v:IsA("BasePart") and (includeAll or (v.Name ~= "HumanoidRootPart" and v.Transparency ~= 1)) then
-					table.insert(parts, v)
+	local parts = CollectCharacterLimbParts(instance)
+	if #parts == 0 then return false, nil, nil end
+
+	local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+	local hasValidPoint = false
+
+	for _, part in ipairs(parts) do
+		local cf, hs = part.CFrame, part.Size * 0.5
+		if ESPConfig.DynamicBoxesCheap then
+			local corners = {
+				cf * Vector3.new(hs.X, hs.Y, hs.Z),
+				cf * Vector3.new(-hs.X, -hs.Y, -hs.Z),
+			}
+			for _, corner in ipairs(corners) do
+				local sp, on = WtS(Camera, corner)
+				if sp.Z > 0 and (on or ESPConfig.DynamicBoxes) then
+					hasValidPoint = true
+					if sp.X < minX then minX = sp.X end
+					if sp.X > maxX then maxX = sp.X end
+					if sp.Y < minY then minY = sp.Y end
+					if sp.Y > maxY then maxY = sp.Y end
 				end
 			end
 		else
-			table.insert(parts, instance)
-		end
-		if #parts == 0 then return false, nil, nil end
-		if ESPConfig.DynamicBoxesCheap then
-			for _, part in ipairs(parts) do
-				local cf, hs = part.CFrame, part.Size / 2
-				local s1 = Camera:WorldToViewportPoint(cf * Vector3.new(hs.X, hs.Y, hs.Z))
-				local s2 = Camera:WorldToViewportPoint(cf * Vector3.new(-hs.X, -hs.Y, -hs.Z))
-				if s1.X < minX then minX = s1.X end
-				if s1.X > maxX then maxX = s1.X end
-				if s1.Y < minY then minY = s1.Y end
-				if s1.Y > maxY then maxY = s1.Y end
-				if s2.X < minX then minX = s2.X end
-				if s2.X > maxX then maxX = s2.X end
-				if s2.Y < minY then minY = s2.Y end
-				if s2.Y > maxY then maxY = s2.Y end
-			end
-		else
-			for _, part in ipairs(parts) do
-				local cf, size = part.CFrame, part.Size
-				local corners = {
-					cf * Vector3.new(size.X / 2, size.Y / 2, size.Z / 2), cf * Vector3.new(-size.X / 2, size.Y / 2, size.Z / 2),
-					cf * Vector3.new(size.X / 2, -size.Y / 2, size.Z / 2), cf * Vector3.new(-size.X / 2, -size.Y / 2, size.Z / 2),
-					cf * Vector3.new(size.X / 2, size.Y / 2, -size.Z / 2), cf * Vector3.new(-size.X / 2, size.Y / 2, -size.Z / 2),
-					cf * Vector3.new(size.X / 2, -size.Y / 2, -size.Z / 2), cf * Vector3.new(-size.X / 2, -size.Y / 2, -size.Z / 2),
-				}
-				for _, corner in ipairs(corners) do
-					local sp = Camera:WorldToViewportPoint(corner)
+			local corners = {
+				cf * Vector3.new(hs.X, hs.Y, hs.Z),
+				cf * Vector3.new(-hs.X, hs.Y, hs.Z),
+				cf * Vector3.new(hs.X, -hs.Y, hs.Z),
+				cf * Vector3.new(-hs.X, -hs.Y, hs.Z),
+				cf * Vector3.new(hs.X, hs.Y, -hs.Z),
+				cf * Vector3.new(-hs.X, hs.Y, -hs.Z),
+				cf * Vector3.new(hs.X, -hs.Y, -hs.Z),
+				cf * Vector3.new(-hs.X, -hs.Y, -hs.Z),
+			}
+			for _, corner in ipairs(corners) do
+				local sp, on = WtS(Camera, corner)
+				if sp.Z > 0 and (on or ESPConfig.DynamicBoxes) then
+					hasValidPoint = true
 					if sp.X < minX then minX = sp.X end
 					if sp.X > maxX then maxX = sp.X end
 					if sp.Y < minY then minY = sp.Y end
@@ -1533,8 +1647,17 @@ local Get2DBoundingBox = LPHNoVirtualize(function(instance)
 				end
 			end
 		end
-		return true, Vector2.new((minX + maxX) / 2, (minY + maxY) / 2), Vector2.new(maxX - minX, maxY - minY)
 	end
+
+	if not hasValidPoint then
+		local rootSp, rootOn = WtS(Camera, rootPart.Position)
+		if not rootOn or rootSp.Z <= 0 then return false, nil, nil end
+		return false, nil, nil
+	end
+
+	local width = math.max(maxX - minX, 2)
+	local height = math.max(maxY - minY, 2)
+	return true, Vector2.new((minX + maxX) * 0.5, (minY + maxY) * 0.5), Vector2.new(width, height)
 end)
 
 local function CheckContains(instance, containsList)
@@ -1579,7 +1702,13 @@ local ScanDirectories = LPHNoVirtualize(function()
 			if player.Character then
 				local humanoid = player.Character:FindFirstChild("Humanoid")
 				if humanoid and humanoid.Health > 0 then
-					newTracked[player.Character] = { name = player.Name, Cheap = false }
+					local formatted = FormatPlayerName(player.Name, player.DisplayName, ESPConfig.NameStyle)
+					newTracked[player.Character] = {
+						name = formatted,
+						username = player.Name,
+						displayName = player.DisplayName,
+						Cheap = false,
+					}
 				end
 			end
 		end
@@ -1626,9 +1755,20 @@ local ScanDirectories = LPHNoVirtualize(function()
 	end
 	for inst, data in pairs(newTracked) do
 		if not TrackedInstances[inst] then
-			TrackedInstances[inst] = { espObj = CreateESPObj(data.name), name = data.name, Cheap = data.Cheap, NonHuman = data.NonHuman, NoStatus = data.NoStatus, Config = data.Config }
+			TrackedInstances[inst] = {
+				espObj = CreateESPObj(data.name),
+				name = data.name,
+				username = data.username,
+				displayName = data.displayName,
+				Cheap = data.Cheap,
+				NonHuman = data.NonHuman,
+				NoStatus = data.NoStatus,
+				Config = data.Config,
+			}
 		else
 			TrackedInstances[inst].name = data.name
+			TrackedInstances[inst].username = data.username
+			TrackedInstances[inst].displayName = data.displayName
 			TrackedInstances[inst].Cheap = data.Cheap
 			TrackedInstances[inst].NonHuman = data.NonHuman
 			TrackedInstances[inst].NoStatus = data.NoStatus
@@ -1643,369 +1783,386 @@ local ScanDirectories = LPHNoVirtualize(function()
 	end
 end)
 
--- // Build UI with Shitaro Bloxstrike UI Library
+-- // Build UI with UELinoriaLib
 local function BuildUILibrary()
 	EnsureRootInstances()
 
-	local ui = loadstring(game:HttpGet(
-		"https://raw.githubusercontent.com/Unwalker1337/shitaro-bloxstrike-ui-library/main/Library.lua"
-	))()
-	UILib = ui
-	env.sensory_esp_ui = ui
+	local repo = "https://raw.githubusercontent.com/xqmt/UELinoriaLib/main/"
+	local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+	local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
+	local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
 
-	ui:onunload(function()
-		if env.sensory_esp_ui == ui then
+	local Options = (getgenv and getgenv().Options) or Library.Options
+	local Toggles = (getgenv and getgenv().Toggles) or Library.Toggles
+
+	Library.ShowToggleFrameInKeybinds = true
+	Library.ShowCustomCursor = true
+	Library.NotifySide = "Left"
+
+	UILib = Library
+	env.sensory_esp_ui = Library
+
+	local Window = Library:CreateWindow({
+		Title = "sensory",
+		Center = true,
+		AutoShow = true,
+		Resizable = true,
+		ShowCustomCursor = true,
+		UnlockMouseWhileOpen = true,
+		NotifySide = "Left",
+		TabPadding = 8,
+		MenuFadeTime = 0.2,
+	})
+
+	Library:OnUnload(function()
+		if env.sensory_esp_ui == Library then
 			env.sensory_esp_ui = nil
 		end
 		if env.SensoryESP_Unload then
 			pcall(env.SensoryESP_Unload)
 		end
+		Library.Unloaded = true
 	end)
 
-	local window = ui:window({
-		title = "sensory esp",
-		script = "sensory",
-		folder = "sensory-esp-shitaro",
-		key = "Insert",
-		size = {820, 500},
-		font = false,
+	local Tabs = {
+		ESP = Window:AddTab("main"),
+		Visuals = Window:AddTab("visuals"),
+		["UI Settings"] = Window:AddTab("settings"),
+	}
+
+	-- Tab 1: ESP (General, Boxes, Health Bar, Box Fill)
+	local GeneralGroup = Tabs.ESP:AddLeftGroupbox("General")
+	local BoxGroup = Tabs.ESP:AddRightGroupbox("Boxes")
+	local HealthGroup = Tabs.ESP:AddLeftGroupbox("Health Bar")
+	local BoxFillGroup = Tabs.ESP:AddRightGroupbox("Box Fill")
+
+	GeneralGroup:AddToggle("ESPEnabled", {
+		Text = "Enabled",
+		Default = ESPConfig.Enabled,
+		Callback = function(v) ESPConfig.Enabled = v end,
+	})
+	GeneralGroup:AddToggle("ESPPlayers", {
+		Text = "Players",
+		Default = ESPConfig.Players,
+		Callback = function(v) ESPConfig.Players = v ScanDirectories() end,
+	})
+	GeneralGroup:AddToggle("ESPLocalPlayer", {
+		Text = "Local Player",
+		Default = ESPConfig.LocalPlayer,
+		Callback = function(v) ESPConfig.LocalPlayer = v ScanDirectories() end,
+	})
+	GeneralGroup:AddToggle("ESPDynamicBoxes", {
+		Text = "Dynamic",
+		Default = ESPConfig.DynamicBoxes,
+		Callback = function(v) ESPConfig.DynamicBoxes = v end,
+	})
+	GeneralGroup:AddSlider("ESPFPSCap", {
+		Text = "FPS Cap",
+		Default = ESPConfig.LimitFPS,
+		Min = 0,
+		Max = 240,
+		Rounding = 0,
+		Suffix = " fps",
+		Callback = function(v) ESPConfig.LimitFPS = v end,
 	})
 
-	-- Tab 1: ESP
-	local espTab = window:tab({name = "esp", icon = "misc"})
-
-	-- Page 1: Core & Boxes
-	local corePage = espTab:page("main", {cols = 2})
-	local generalGroup = corePage:section({name = "general", side = "left"})
-	local boxGroup = corePage:section({name = "boxes", side = "right"})
-	local healthGroup = corePage:section({name = "health bar", side = "left"})
-	local boxFillGroup = corePage:section({name = "box fill", side = "right"})
-
-	generalGroup:toggle({
-		name = "enabled",
-		flag = "esp.enabled",
-		default = ESPConfig.Enabled,
-		cb = function(v) ESPConfig.Enabled = v end,
+	BoxGroup:AddToggle("ESPBoxes", {
+		Text = "Bounding Box",
+		Default = ESPConfig.Boxes,
+		Callback = function(v) ESPConfig.Boxes = v end,
+	}):AddColorPicker("ESPBoxColor", {
+		Default = ESPConfig.BoxColor,
+		Title = "Box Color",
+		Callback = function(c) ESPConfig.BoxColor = c end,
 	})
-	generalGroup:toggle({
-		name = "players",
-		flag = "esp.players",
-		default = ESPConfig.Players,
-		cb = function(v) ESPConfig.Players = v ScanDirectories() end,
-	})
-	generalGroup:toggle({
-		name = "local player",
-		flag = "esp.localplayer",
-		default = ESPConfig.LocalPlayer,
-		cb = function(v) ESPConfig.LocalPlayer = v ScanDirectories() end,
-	})
-	generalGroup:toggle({
-		name = "dynamic boxes",
-		flag = "esp.dynbox",
-		default = ESPConfig.DynamicBoxes,
-		cb = function(v) ESPConfig.DynamicBoxes = v end,
-	})
-	generalGroup:slider({
-		name = "fps cap",
-		flag = "esp.fpscap",
-		min = 0,
-		max = 240,
-		default = ESPConfig.LimitFPS,
-		suffix = " fps",
-		cb = function(v) ESPConfig.LimitFPS = v end,
+	BoxGroup:AddDropdown("ESPBoxStyle", {
+		Text = "Style",
+		Values = { "Normal", "Corner" },
+		Default = ESPConfig.BoxType,
+		Multi = false,
+		Callback = function(v) ESPConfig.BoxType = v end,
 	})
 
-	-- Box Group (2 Box controls + Box Color)
-	boxGroup:toggle({
-		name = "bounding box",
-		flag = "esp.boxes",
-		default = ESPConfig.Boxes,
-		cb = function(v) ESPConfig.Boxes = v end,
+	BoxFillGroup:AddToggle("ESPBoxFill", {
+		Text = "Fill",
+		Default = ESPConfig.BoxFill.Enabled,
+		Callback = function(v) ESPConfig.BoxFill.Enabled = v end,
+	}):AddColorPicker("ESPBoxFillColor", {
+		Default = ESPConfig.BoxFill.Color,
+		Title = "Fill Color",
+		Callback = function(c) ESPConfig.BoxFill.Color = c end,
 	})
-	boxGroup:dropdown({
-		name = "box style",
-		flag = "esp.boxtype",
-		values = {"Normal", "Corner"},
-		default = ESPConfig.BoxType,
-		cb = function(v) ESPConfig.BoxType = v end,
+	BoxFillGroup:AddSlider("ESPBoxFillTrans", {
+		Text = "Fill Transparency",
+		Default = math.floor(ESPConfig.BoxFill.Transparency * 100 + 0.5),
+		Min = 0,
+		Max = 100,
+		Rounding = 0,
+		Suffix = "%",
+		Callback = function(v) ESPConfig.BoxFill.Transparency = v / 100 end,
 	})
-	boxGroup:colorpicker({
-		name = "box color",
-		flag = "esp.boxcolor",
-		default = ESPConfig.BoxColor,
-		cb = function(c) ESPConfig.BoxColor = c end,
+	BoxFillGroup:AddToggle("ESPBoxFillGrad", {
+		Text = "Fill Gradient",
+		Default = ESPConfig.BoxFill.Gradient.Enabled,
+		Callback = function(v) ESPConfig.BoxFill.Gradient.Enabled = v end,
 	})
-
-	-- Box Fill & Outline Group
-	boxFillGroup:toggle({
-		name = "box fill",
-		flag = "esp.boxfill.enabled",
-		default = ESPConfig.BoxFill.Enabled,
-		cb = function(v) ESPConfig.BoxFill.Enabled = v end,
-	})
-	boxFillGroup:colorpicker({
-		name = "fill color",
-		flag = "esp.boxfill.color",
-		default = ESPConfig.BoxFill.Color,
-		cb = function(c) ESPConfig.BoxFill.Color = c end,
-	})
-	boxFillGroup:slider({
-		name = "fill transparency",
-		flag = "esp.boxfill.trans",
-		min = 0,
-		max = 100,
-		default = math.floor(ESPConfig.BoxFill.Transparency * 100 + 0.5),
-		suffix = "%",
-		cb = function(v) ESPConfig.BoxFill.Transparency = v / 100 end,
-	})
-	boxFillGroup:toggle({
-		name = "fill gradient",
-		flag = "esp.boxfill.grad",
-		default = ESPConfig.BoxFill.Gradient.Enabled,
-		cb = function(v) ESPConfig.BoxFill.Gradient.Enabled = v end,
-	})
-	boxFillGroup:colorpicker({
-		name = "gradient color 1",
-		flag = "esp.boxfill.grad1",
-		default = ESPConfig.BoxFill.Gradient.Color1,
-		cb = function(c) ESPConfig.BoxFill.Gradient.Color1 = c end,
-	})
-	boxFillGroup:colorpicker({
-		name = "gradient color 2",
-		flag = "esp.boxfill.grad2",
-		default = ESPConfig.BoxFill.Gradient.Color2,
-		cb = function(c) ESPConfig.BoxFill.Gradient.Color2 = c end,
-	})
-	boxFillGroup:colorpicker({
-		name = "gradient color 3",
-		flag = "esp.boxfill.grad3",
-		default = ESPConfig.BoxFill.Gradient.Color3,
-		cb = function(c) ESPConfig.BoxFill.Gradient.Color3 = c end,
+	BoxFillGroup:AddLabel("Gradient Colors"):AddColorPicker("ESPBoxFillGrad1", {
+		Default = ESPConfig.BoxFill.Gradient.Color1,
+		Title = "Gradient Color 1",
+		Callback = function(c) ESPConfig.BoxFill.Gradient.Color1 = c end,
+	}):AddColorPicker("ESPBoxFillGrad2", {
+		Default = ESPConfig.BoxFill.Gradient.Color2,
+		Title = "Gradient Color 2",
+		Callback = function(c) ESPConfig.BoxFill.Gradient.Color2 = c end,
+	}):AddColorPicker("ESPBoxFillGrad3", {
+		Default = ESPConfig.BoxFill.Gradient.Color3,
+		Title = "Gradient Color 3",
+		Callback = function(c) ESPConfig.BoxFill.Gradient.Color3 = c end,
 	})
 
-	-- Health Bar Group (Position + Health Text + Color Pickers)
-	healthGroup:toggle({
-		name = "health bar",
-		flag = "esp.hp.enabled",
-		default = ESPConfig.HealthBar.Enabled,
-		cb = function(v) ESPConfig.HealthBar.Enabled = v end,
+	HealthGroup:AddToggle("ESPHP", {
+		Text = "Health Bar",
+		Default = ESPConfig.HealthBar.Enabled,
+		Callback = function(v) ESPConfig.HealthBar.Enabled = v end,
 	})
-	healthGroup:dropdown({
-		name = "position",
-		flag = "esp.hp.pos",
-		values = {"Left", "Right", "Top", "Bottom"},
-		default = ESPConfig.HealthBar.Position,
-		cb = function(v) ESPConfig.HealthBar.Position = v end,
+	HealthGroup:AddDropdown("ESPHPPos", {
+		Text = "Position",
+		Values = { "Left", "Right", "Top", "Bottom" },
+		Default = ESPConfig.HealthBar.Position,
+		Multi = false,
+		Callback = function(v) ESPConfig.HealthBar.Position = v end,
 	})
-	healthGroup:toggle({
-		name = "hp text",
-		flag = "esp.hp.showtext",
-		default = ESPConfig.HealthBar.ShowText,
-		cb = function(v) ESPConfig.HealthBar.ShowText = v end,
-	})
-	healthGroup:colorpicker({
-		name = "hp text color",
-		flag = "esp.hp.textcolor",
-		default = ESPConfig.HealthBar.TextColor,
-		cb = function(c)
+	HealthGroup:AddToggle("ESPHPText", {
+		Text = "HP Text",
+		Default = ESPConfig.HealthBar.ShowText,
+		Callback = function(v) ESPConfig.HealthBar.ShowText = v end,
+	}):AddColorPicker("ESPHPTextColor", {
+		Default = ESPConfig.HealthBar.TextColor,
+		Title = "HP Text Color",
+		Callback = function(c)
 			ESPConfig.HealthBar.TextColor = c
 			ESPConfig.HealthBar.FollowGradientColorText = false
 		end,
 	})
-	healthGroup:toggle({
-		name = "health gradient",
-		flag = "esp.hp.grad",
-		default = ESPConfig.HealthBar.Gradient.Enabled,
-		cb = function(v) ESPConfig.HealthBar.Gradient.Enabled = v end,
+	HealthGroup:AddToggle("ESPHPGrad", {
+		Text = "Health Gradient",
+		Default = ESPConfig.HealthBar.Gradient.Enabled,
+		Callback = function(v) ESPConfig.HealthBar.Gradient.Enabled = v end,
 	})
-	healthGroup:colorpicker({
-		name = "health color 1",
-		flag = "esp.hp.c1",
-		default = ESPConfig.HealthBar.Gradient.Color1,
-		cb = function(c) ESPConfig.HealthBar.Gradient.Color1 = c end,
-	})
-	healthGroup:colorpicker({
-		name = "health color 2",
-		flag = "esp.hp.c2",
-		default = ESPConfig.HealthBar.Gradient.Color2,
-		cb = function(c) ESPConfig.HealthBar.Gradient.Color2 = c end,
-	})
-	healthGroup:colorpicker({
-		name = "health color 3",
-		flag = "esp.hp.c3",
-		default = ESPConfig.HealthBar.Gradient.Color3,
-		cb = function(c) ESPConfig.HealthBar.Gradient.Color3 = c end,
+	HealthGroup:AddLabel("Health Colors"):AddColorPicker("ESPHPC1", {
+		Default = ESPConfig.HealthBar.Gradient.Color1,
+		Title = "Health Color 1",
+		Callback = function(c) ESPConfig.HealthBar.Gradient.Color1 = c end,
+	}):AddColorPicker("ESPHPC2", {
+		Default = ESPConfig.HealthBar.Gradient.Color2,
+		Title = "Health Color 2",
+		Callback = function(c) ESPConfig.HealthBar.Gradient.Color2 = c end,
+	}):AddColorPicker("ESPHPC3", {
+		Default = ESPConfig.HealthBar.Gradient.Color3,
+		Title = "Health Color 3",
+		Callback = function(c) ESPConfig.HealthBar.Gradient.Color3 = c end,
 	})
 
-	-- Page 2: Indicators, Flags, Skeleton & Chams
-	local visualsPage = espTab:page("visuals", {cols = 2})
-	local indicatorsGroup = visualsPage:section({name = "display", side = "left"})
-	local skeletonArrowsGroup = visualsPage:section({name = "arrows", side = "left"})
-	local chamsGroup = visualsPage:section({name = "chams", side = "right"})
-	local flagsGroup = visualsPage:section({name = "flags", side = "right"})
+	-- Tab 2: Visuals (Display, Arrows, Flags, Chams)
+	local DisplayGroup = Tabs.Visuals:AddLeftGroupbox("display")
+	local ArrowsGroup = Tabs.Visuals:AddLeftGroupbox("misc")
+	local FlagsGroup = Tabs.Visuals:AddRightGroupbox("flags")
+	local ChamsGroup = Tabs.Visuals:AddRightGroupbox("chams")
 
-	indicatorsGroup:toggle({
-		name = "names",
-		flag = "esp.names",
-		default = ESPConfig.Names,
-		cb = function(v) ESPConfig.Names = v end,
+	DisplayGroup:AddToggle("ESPNaming", {
+		Text = "Names",
+		Default = ESPConfig.Names,
+		Callback = function(v) ESPConfig.Names = v end,
+	}):AddColorPicker("ESPNameColor", {
+		Default = ESPConfig.TextColor,
+		Title = "Name Color",
+		Callback = function(c) ESPConfig.TextColor = c end,
 	})
-	indicatorsGroup:colorpicker({
-		name = "name color",
-		flag = "esp.color.name",
-		default = ESPConfig.TextColor,
-		cb = function(c) ESPConfig.TextColor = c end,
-	})
-	indicatorsGroup:toggle({
-		name = "distance",
-		flag = "esp.dist.enabled",
-		default = ESPConfig.Distance.Enabled,
-		cb = function(v) ESPConfig.Distance.Enabled = v end,
-	})
-	indicatorsGroup:colorpicker({
-		name = "distance color",
-		flag = "esp.dist.color",
-		default = ESPConfig.Distance.Color,
-		cb = function(c) ESPConfig.Distance.Color = c end,
-	})
-	indicatorsGroup:toggle({
-		name = "weapon",
-		flag = "esp.weapon.enabled",
-		default = ESPConfig.Weapon.Enabled,
-		cb = function(v) ESPConfig.Weapon.Enabled = v end,
-	})
-	indicatorsGroup:colorpicker({
-		name = "weapon color",
-		flag = "esp.weapon.color",
-		default = ESPConfig.Weapon.Color,
-		cb = function(c) ESPConfig.Weapon.Color = c end,
-	})
-	indicatorsGroup:colorpicker({
-		name = "friendly tag color",
-		flag = "esp.friendly.color",
-		default = ESPConfig.FriendlyIndicator.Color,
-		cb = function(c) ESPConfig.FriendlyIndicator.Color = c end,
-	})
-
-	flagsGroup:toggle({
-		name = "flags",
-		flag = "esp.flags.enabled",
-		default = ESPConfig.Flags.Enabled,
-		cb = function(v) ESPConfig.Flags.Enabled = v end,
-	})
-	flagsGroup:colorpicker({
-		name = "flag idle color",
-		flag = "esp.flags.c_idle",
-		default = ESPConfig.Flags.Colors.Idle,
-		cb = function(c) ESPConfig.Flags.Colors.Idle = c end,
-	})
-	flagsGroup:colorpicker({
-		name = "flag moving color",
-		flag = "esp.flags.c_moving",
-		default = ESPConfig.Flags.Colors.Moving,
-		cb = function(c) ESPConfig.Flags.Colors.Moving = c end,
-	})
-	flagsGroup:colorpicker({
-		name = "flag jumping color",
-		flag = "esp.flags.c_jumping",
-		default = ESPConfig.Flags.Colors.Jumping,
-		cb = function(c) ESPConfig.Flags.Colors.Jumping = c end,
-	})
-	flagsGroup:colorpicker({
-		name = "flag swimming color",
-		flag = "esp.flags.c_swimming",
-		default = ESPConfig.Flags.Colors.Swimming,
-		cb = function(c) ESPConfig.Flags.Colors.Swimming = c end,
-	})
-
-	skeletonArrowsGroup:toggle({
-		name = "skeleton",
-		flag = "esp.skel.enabled",
-		default = ESPConfig.Skeleton.Enabled,
-		cb = function(v) ESPConfig.Skeleton.Enabled = v end,
-	})
-	skeletonArrowsGroup:colorpicker({
-		name = "skeleton color",
-		flag = "esp.skel.color",
-		default = ESPConfig.Skeleton.Color,
-		cb = function(c) ESPConfig.Skeleton.Color = c end,
-	})
-	skeletonArrowsGroup:toggle({
-		name = "off-screen arrows",
-		flag = "esp.arrows.enabled",
-		default = ESPConfig.OffScreenArrows.Enabled,
-		cb = function(v) ESPConfig.OffScreenArrows.Enabled = v end,
-	})
-	skeletonArrowsGroup:colorpicker({
-		name = "arrow color",
-		flag = "esp.arrows.color",
-		default = ESPConfig.OffScreenArrows.Color,
-		cb = function(c) ESPConfig.OffScreenArrows.Color = c end,
-	})
-
-	chamsGroup:toggle({
-		name = "chams enabled",
-		flag = "esp.chams.enabled",
-		default = ESPConfig.Chams.Enabled,
-		cb = function(v) ESPConfig.Chams.Enabled = v end,
-	})
-	chamsGroup:dropdown({
-		name = "chams type",
-		flag = "esp.chams.type",
-		values = {"MeshChams", "Highlight", "Adornment"},
-		default = ESPConfig.Chams.Type,
-		cb = function(v) ESPConfig.Chams.Type = v end,
-	})
-	chamsGroup:colorpicker({
-		name = "mesh chams fill",
-		flag = "esp.chams.mesh.fill",
-		default = ESPConfig.Chams.MeshChams.FillColor,
-		cb = function(c) ESPConfig.Chams.MeshChams.FillColor = c end,
-	})
-	chamsGroup:colorpicker({
-		name = "mesh chams outline",
-		flag = "esp.chams.mesh.outline",
-		default = ESPConfig.Chams.MeshChams.OutlineColor,
-		cb = function(c) ESPConfig.Chams.MeshChams.OutlineColor = c end,
-	})
-	chamsGroup:colorpicker({
-		name = "highlight fill",
-		flag = "esp.chams.hl.fill",
-		default = ESPConfig.Chams.Highlight.FillColor,
-		cb = function(c) ESPConfig.Chams.Highlight.FillColor = c end,
-	})
-	chamsGroup:colorpicker({
-		name = "highlight outline",
-		flag = "esp.chams.hl.outline",
-		default = ESPConfig.Chams.Highlight.OutlineColor,
-		cb = function(c) ESPConfig.Chams.Highlight.OutlineColor = c end,
-	})
-	chamsGroup:colorpicker({
-		name = "adornment color",
-		flag = "esp.chams.adorn.color",
-		default = ESPConfig.Chams.Adornment.Color,
-		cb = function(c) ESPConfig.Chams.Adornment.Color = c end,
-	})
-	chamsGroup:colorpicker({
-		name = "adornment visible color",
-		flag = "esp.chams.adorn.viscolor",
-		default = ESPConfig.Chams.Adornment.VisibleColor,
-		cb = function(c) ESPConfig.Chams.Adornment.VisibleColor = c end,
-	})
-
-	-- Tab 2: Settings & Configs
-	local settingsTab = window:tab({name = "settings", icon = "sliders"})
-	settingsTab:page("menu"):settings()
-	settingsTab:page("configs"):configs()
-
-	local sessionGroup = settingsTab:page("session"):section({name = "session"})
-	sessionGroup:button({
-		name = "unload esp & ui",
-		style = "danger",
-		cb = function()
-			ui:unload()
+	DisplayGroup:AddDropdown("ESPNameStyle", {
+		Text = "Style",
+		Values = { "Username", "Display Name" },
+		Default = 1,
+		Multi = true,
+		Callback = function(v)
+			local selected = {}
+			if type(v) == "table" then
+				for k, val in pairs(v) do
+					if type(val) == "string" then
+						table.insert(selected, val)
+					elseif val == true then
+						table.insert(selected, k)
+					end
+				end
+			end
+			if #selected == 0 then selected = { "Username" } end
+			ESPConfig.NameStyle = selected
+			ScanDirectories()
 		end,
 	})
+	DisplayGroup:AddToggle("ESPDistance", {
+		Text = "Distance",
+		Default = ESPConfig.Distance.Enabled,
+		Callback = function(v) ESPConfig.Distance.Enabled = v end,
+	}):AddColorPicker("ESPDistanceColor", {
+		Default = ESPConfig.Distance.Color,
+		Title = "Distance Color",
+		Callback = function(c) ESPConfig.Distance.Color = c end,
+	})
+	DisplayGroup:AddToggle("ESPWeapon", {
+		Text = "Weapon",
+		Default = ESPConfig.Weapon.Enabled,
+		Callback = function(v) ESPConfig.Weapon.Enabled = v end,
+	}):AddColorPicker("ESPWeaponColor", {
+		Default = ESPConfig.Weapon.Color,
+		Title = "Weapon Color",
+		Callback = function(c) ESPConfig.Weapon.Color = c end,
+	})
+	DisplayGroup:AddLabel("Friendly Tag"):AddColorPicker("ESPFriendlyColor", {
+		Default = ESPConfig.FriendlyIndicator.Color,
+		Title = "Friendly Tag Color",
+		Callback = function(c) ESPConfig.FriendlyIndicator.Color = c end,
+	})
+
+	ArrowsGroup:AddToggle("ESPSkeleton", {
+		Text = "Skeleton",
+		Default = ESPConfig.Skeleton.Enabled,
+		Callback = function(v) ESPConfig.Skeleton.Enabled = v end,
+	}):AddColorPicker("ESPSkeletonColor", {
+		Default = ESPConfig.Skeleton.Color,
+		Title = "Skeleton Color",
+		Callback = function(c) ESPConfig.Skeleton.Color = c end,
+	})
+	ArrowsGroup:AddToggle("ESPArrows", {
+		Text = "Off-Screen Arrows",
+		Default = ESPConfig.OffScreenArrows.Enabled,
+		Callback = function(v) ESPConfig.OffScreenArrows.Enabled = v end,
+	}):AddColorPicker("ESPArrowsColor", {
+		Default = ESPConfig.OffScreenArrows.Color,
+		Title = "Arrow Color",
+		Callback = function(c) ESPConfig.OffScreenArrows.Color = c end,
+	})
+
+	FlagsGroup:AddToggle("ESPFlags", {
+		Text = "Flags",
+		Default = ESPConfig.Flags.Enabled,
+		Callback = function(v) ESPConfig.Flags.Enabled = v end,
+	})
+	FlagsGroup:AddToggle("ESPFlagsGrad", {
+		Text = "Flag Gradient",
+		Default = ESPConfig.Flags.Gradient.Enabled,
+		Callback = function(v) ESPConfig.Flags.Gradient.Enabled = v end,
+	})
+	FlagsGroup:AddLabel("Flag Gradient Colors"):AddColorPicker("ESPFlagsGrad1", {
+		Default = ESPConfig.Flags.Gradient.Color1,
+		Title = "Flag Grad 1",
+		Callback = function(c) ESPConfig.Flags.Gradient.Color1 = c end,
+	}):AddColorPicker("ESPFlagsGrad2", {
+		Default = ESPConfig.Flags.Gradient.Color2,
+		Title = "Flag Grad 2",
+		Callback = function(c) ESPConfig.Flags.Gradient.Color2 = c end,
+	}):AddColorPicker("ESPFlagsGrad3", {
+		Default = ESPConfig.Flags.Gradient.Color3,
+		Title = "Flag Grad 3",
+		Callback = function(c) ESPConfig.Flags.Gradient.Color3 = c end,
+	})
+	FlagsGroup:AddLabel("Forcefield / Idle"):AddColorPicker("ESPFlagFF", {
+		Default = ESPConfig.Flags.Colors.Forcefield,
+		Title = "Forcefield Color",
+		Callback = function(c) ESPConfig.Flags.Colors.Forcefield = c end,
+	}):AddColorPicker("ESPFlagIdle", {
+		Default = ESPConfig.Flags.Colors.Idle,
+		Title = "Idle Color",
+		Callback = function(c) ESPConfig.Flags.Colors.Idle = c end,
+	})
+	FlagsGroup:AddLabel("Moving / Jumping"):AddColorPicker("ESPFlagMoving", {
+		Default = ESPConfig.Flags.Colors.Moving,
+		Title = "Moving Color",
+		Callback = function(c) ESPConfig.Flags.Colors.Moving = c end,
+	}):AddColorPicker("ESPFlagJumping", {
+		Default = ESPConfig.Flags.Colors.Jumping,
+		Title = "Jumping Color",
+		Callback = function(c) ESPConfig.Flags.Colors.Jumping = c end,
+	})
+	FlagsGroup:AddLabel("Swimming"):AddColorPicker("ESPFlagSwimming", {
+		Default = ESPConfig.Flags.Colors.Swimming,
+		Title = "Swimming Color",
+		Callback = function(c) ESPConfig.Flags.Colors.Swimming = c end,
+	})
+
+	ChamsGroup:AddToggle("ESPChams", {
+		Text = "Chams Enabled",
+		Default = ESPConfig.Chams.Enabled,
+		Callback = function(v) ESPConfig.Chams.Enabled = v end,
+	})
+	ChamsGroup:AddDropdown("ESPChamsType", {
+		Text = "Chams Type",
+		Values = { "MeshChams", "Highlight", "Adornment" },
+		Default = ESPConfig.Chams.Type,
+		Multi = false,
+		Callback = function(v) ESPConfig.Chams.Type = v end,
+	})
+	ChamsGroup:AddLabel("Mesh Chams"):AddColorPicker("ESPChamsMeshFill", {
+		Default = ESPConfig.Chams.MeshChams.FillColor,
+		Title = "Mesh Chams Fill",
+		Callback = function(c) ESPConfig.Chams.MeshChams.FillColor = c end,
+	}):AddColorPicker("ESPChamsMeshOutline", {
+		Default = ESPConfig.Chams.MeshChams.OutlineColor,
+		Title = "Mesh Chams Outline",
+		Callback = function(c) ESPConfig.Chams.MeshChams.OutlineColor = c end,
+	})
+	ChamsGroup:AddLabel("Highlight"):AddColorPicker("ESPChamsHLFill", {
+		Default = ESPConfig.Chams.Highlight.FillColor,
+		Title = "Highlight Fill",
+		Callback = function(c) ESPConfig.Chams.Highlight.FillColor = c end,
+	}):AddColorPicker("ESPChamsHLOutline", {
+		Default = ESPConfig.Chams.Highlight.OutlineColor,
+		Title = "Highlight Outline",
+		Callback = function(c) ESPConfig.Chams.Highlight.OutlineColor = c end,
+	})
+	ChamsGroup:AddLabel("Adornment"):AddColorPicker("ESPChamsAdornColor", {
+		Default = ESPConfig.Chams.Adornment.Color,
+		Title = "Adornment Color",
+		Callback = function(c) ESPConfig.Chams.Adornment.Color = c end,
+	}):AddColorPicker("ESPChamsAdornVis", {
+		Default = ESPConfig.Chams.Adornment.VisibleColor,
+		Title = "Adornment Visible Color",
+		Callback = function(c) ESPConfig.Chams.Adornment.VisibleColor = c end,
+	})
+
+	-- Tab 3: UI Settings
+	local MenuGroup = Tabs["UI Settings"]:AddLeftGroupbox("Menu")
+
+	MenuGroup:AddToggle("KeybindMenuOpen", {
+		Default = Library.KeybindFrame.Visible,
+		Text = "Open Keybind Menu",
+		Callback = function(value) Library.KeybindFrame.Visible = value end,
+	})
+	MenuGroup:AddToggle("ShowCustomCursor", {
+		Default = Library.ShowCustomCursor,
+		Text = "Custom Cursor",
+		Callback = function(value) Library.ShowCustomCursor = value end,
+	})
+	MenuGroup:AddDivider()
+	MenuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", {
+		Default = "RightShift",
+		NoUI = true,
+		Text = "Menu keybind",
+	})
+	MenuGroup:AddButton("Unload ESP & UI", function()
+		Library:Unload()
+	end)
+
+	Library.ToggleKeybind = Options and Options.MenuKeybind
+
+	ThemeManager:SetLibrary(Library)
+	SaveManager:SetLibrary(Library)
+	SaveManager:IgnoreThemeSettings()
+	SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
+	ThemeManager:SetFolder("SensoryESP")
+	SaveManager:SetFolder("SensoryESP/configs")
+	SaveManager:BuildConfigSection(Tabs["UI Settings"])
+	ThemeManager:ApplyToTab(Tabs["UI Settings"])
+	SaveManager:LoadAutoloadConfig()
 end
 
 local lastScan = 0
@@ -2019,7 +2176,7 @@ local function RuntimeStep()
 				local disabledConfig = DeepCopy(data.Config or {})
 				disabledConfig.Chams = disabledConfig.Chams or {}
 				disabledConfig.Chams.Enabled = false
-				UpdateESPObj(data.espObj, nil, nil, "", 0, inst, data.Cheap, data.NonHuman, data.NoStatus, disabledConfig, false)
+				UpdateESPObj(data.espObj, nil, nil, "", 0, inst, data.Cheap, data.NonHuman, data.NoStatus, disabledConfig, false, nil, nil)
 			end
 		end
 		return
@@ -2055,9 +2212,9 @@ local function RuntimeStep()
 		if rootPart then
 			local onscreen, pos2d, size2d = Get2DBoundingBox(inst)
 			local distanceStuds = (Camera.CFrame.Position - rootPart.Position).Magnitude
-			UpdateESPObj(data.espObj, pos2d, size2d, data.name, distanceStuds, inst, data.Cheap, data.NonHuman, data.NoStatus, data.Config, onscreen)
+			UpdateESPObj(data.espObj, pos2d, size2d, data.name, distanceStuds, inst, data.Cheap, data.NonHuman, data.NoStatus, data.Config, onscreen, data.username, data.displayName)
 		else
-			UpdateESPObj(data.espObj, nil, nil, data.name, 0, inst, data.Cheap, data.NonHuman, data.NoStatus, data.Config, false)
+			UpdateESPObj(data.espObj, nil, nil, data.name, 0, inst, data.Cheap, data.NonHuman, data.NoStatus, data.Config, false, data.username, data.displayName)
 		end
 	end
 end
