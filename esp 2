@@ -24,11 +24,16 @@ local math_clamp, math_round, math_floor, math_huge, math_sin, math_cos, math_pi
 local Drawing_new, Rect_new, Font_new, ColorSequence_new, ColorSequenceKeypoint_new, TweenInfo_new, NumberSequence_new, NumberSequenceKeypoint_new = Drawing.new, Rect.new, Font.new, ColorSequence.new, ColorSequenceKeypoint.new, TweenInfo.new, NumberSequence.new, NumberSequenceKeypoint.new
 local FindFirstChild, GetChildren, GetDescendants, WaitForChild, FindFirstChildWhichIsA, IsA = game.FindFirstChild, game.GetChildren, game.GetDescendants, game.WaitForChild, game.FindFirstChildWhichIsA, game.IsA
 
+local BAR_LERP_ALPHA = 0.65
+local BAR_LERP_UP_ALPHA = 0.22
+local BAR_LERP_DOWN_ALPHA = 0.14
+
 getgenv().ESP = {
 	Settings = {
 		Players = {
 			Enabled = true,
 			LocalPlayer = true,
+			TeamCheck = false,
 			Font = "Tahoma",
 			FontSize = 12,
 			FontType = "lowercase", -- uppercase, lowercase, none
@@ -58,12 +63,13 @@ getgenv().ESP = {
 			Bars = {
 				HealthBar = {
 					Enabled = true,
+					MovingGradient = false,
 					Position = "Left",
 					Color = { Color3_fromRGB(131, 245, 78), Color3_fromRGB(255, 255, 0), Color3_fromRGB(252, 71, 77) },
 					Type = function(Player, CharacterObjects)
 						if not IsA(Player, "Player") then return end
 						local Humanoid = CharacterObjects.Humanoid
-						if not Humanoid then return end
+						if not Humanoid or Humanoid.MaxHealth <= 0 then return end
 						return Humanoid.Health / Humanoid.MaxHealth
 					end,
 					Text = {
@@ -83,12 +89,13 @@ getgenv().ESP = {
 				},
 				ArmorBar = {
 					Enabled = true,
+					MovingGradient = false,
 					Position = "Bottom",
 					Color = { Color3_fromRGB(52, 131, 235), Color3_fromRGB(52, 131, 235), Color3_fromRGB(52, 131, 235) },
 					Type = function(Player, CharacterObjects)
 						if not IsA(Player, "Player") then return end
 						local Humanoid = CharacterObjects.Humanoid
-						if not Humanoid then return end
+						if not Humanoid or Humanoid.MaxHealth <= 0 then return end
 						return Humanoid.Health / Humanoid.MaxHealth
 					end,
 					Text = {
@@ -148,9 +155,18 @@ getgenv().ESP = {
 					local Flags = {}
 					if not IsA(Player, "Player") then return Flags end
 					local Humanoid = CharacterObjects.Humanoid
-					if not Humanoid then return end
-					if Humanoid.MoveDirection.Magnitude > 0 then table_insert(Flags, "moving") end
-					if Humanoid.Jump then table_insert(Flags, "jumping") end
+					if not Humanoid then return Flags end
+					local moving = Humanoid.MoveDirection.Magnitude > 0.05
+					local jumping = Humanoid.Jump or Humanoid:GetState() == Enum.HumanoidStateType.Jumping
+					if moving then
+						table_insert(Flags, "moving")
+					end
+					if jumping then
+						table_insert(Flags, "jumping")
+					end
+					if not moving and not jumping then
+						table_insert(Flags, "idle")
+					end
 					return Flags
 				end,
 			},
@@ -245,6 +261,21 @@ do
 		return Object
 	end
 
+	function Utility.LerpBar(current, target, dt, upAlpha, downAlpha)
+		target = math_clamp(target or 0, 0, 1)
+		if current == nil then return target end
+
+		local delta = target - current
+		if math.abs(delta) < 0.0005 then return target end
+
+		local rate = (delta >= 0) and (upAlpha or BAR_LERP_UP_ALPHA) or (downAlpha or BAR_LERP_DOWN_ALPHA)
+		local clampedDt = math_clamp(dt or (1 / 60), 0, 0.1)
+		local factor = 1 - math.exp(-rate * clampedDt * 60)
+		local nextVal = current + delta * factor
+		if math.abs(target - nextVal) < 0.0005 then return target end
+		return nextVal
+	end
+
 	function Utility.CalculateBox(ESPSettings, Target, RootPart, Parts)
 		local MinX, MinY, MaxX, MaxY = 9000, 9000, -9000, -9000
 		local BoxWidth, BoxHeight = 0, 0
@@ -287,6 +318,51 @@ do
 		if FontType == "uppercase" then return string_upper(Text)
 		elseif FontType == "lowercase" then return string_lower(Text)
 		else return Text end
+	end
+
+	function Utility.GetBarGradient(Colors, Moving, Position, BarValue, Clock)
+		local c1 = Colors[1] or Color3_fromRGB(255, 255, 255)
+		local c2 = Colors[2] or c1
+		local c3 = Colors[3] or c2
+
+		if not Moving then
+			local Rotations = {
+				["Top"] = { -180, Vector2_new(1 - BarValue, 0) },
+				["Bottom"] = { -180, Vector2_new(1 - BarValue, 0) },
+				["Left"] = { 90, Vector2_new(0, BarValue - 1) },
+				["Right"] = { 90, Vector2_new(0, BarValue - 1) },
+			}
+			local cfg = Rotations[Position] or Rotations["Left"]
+			return ColorSequence_new {
+				ColorSequenceKeypoint_new(0, c1),
+				ColorSequenceKeypoint_new(0.5, c2),
+				ColorSequenceKeypoint_new(1, c3),
+			}, cfg[1], cfg[2]
+		end
+
+		local phase = (Clock * 0.45) % 1
+		local seq = ColorSequence_new {
+			ColorSequenceKeypoint_new(0, c1),
+			ColorSequenceKeypoint_new(0.25, c2),
+			ColorSequenceKeypoint_new(0.5, c3),
+			ColorSequenceKeypoint_new(0.75, c2),
+			ColorSequenceKeypoint_new(1, c1),
+		}
+		if Position == "Top" or Position == "Bottom" then
+			return seq, 0, Vector2_new((phase * 2) - 1, 0)
+		else
+			return seq, 90, Vector2_new(0, (phase * 2) - 1)
+		end
+	end
+
+	function Utility.IsTeammate(Player)
+		if not IsA(Player, "Player") or Player == Client then return false end
+		local myTeam = Client.Team
+		local theirTeam = Player.Team
+		if myTeam and theirTeam then
+			return myTeam == theirTeam
+		end
+		return false
 	end
 end
 
@@ -356,6 +432,7 @@ do
 		local TargetInfo = {
 			Objects = {},
 			CharacterObjects = {},
+			BarSmoothed = {},
 			CharacterConnection = nil,
 			ToolConnection = { Added = nil, Removed = nil },
 			CurrentTool = "none",
@@ -366,6 +443,7 @@ do
 		local Objects = TargetInfo.Objects
 		local ToolConnection = TargetInfo.ToolConnection
 		local CharacterObjects = TargetInfo.CharacterObjects
+		local BarSmoothed = TargetInfo.BarSmoothed
 		local CurrentESPSettings = ESPSettings[Type]
 		local ESPFont = (getgenv().Fonts and getgenv().Fonts.Loaded[CurrentESPSettings.Font]) or Font_new(Enum.Font.SourceSans)
 		local ESPFontSize = GetEffectiveFontSize(CurrentESPSettings)
@@ -383,6 +461,7 @@ do
 			if #Objects > 0 then return end
 			if IsPlayer then
 				TargetInfo.CharacterConnection = Utility.AddConnection(Target.CharacterAdded, function(Character)
+					table_clear(BarSmoothed)
 					CharacterObjects.Character = Character
 					CharacterObjects.HumanoidRootPart = WaitForChild(Character, "HumanoidRootPart", 10)
 					CharacterObjects.Humanoid = WaitForChild(Character, "Humanoid", 10)
@@ -411,7 +490,6 @@ do
 			Utility.CreateObject("UIListLayout", { Parent = Objects["TopTextHolder"], VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim_new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder })
 			Utility.CreateObject("UIPadding", { Parent = Objects["TopTextHolder"], PaddingBottom = UDim_new(0, 2) })
 
-			-- แถวสำหรับ Name + [ team ] ติดกันแนวนอน
 			Objects["NameRowHolder"] = Utility.CreateObject("Frame", {
 				Parent = Objects["TopTextHolder"],
 				AutomaticSize = Enum.AutomaticSize.XY,
@@ -517,7 +595,7 @@ do
 			ESP.Targets[Type][Target] = TargetInfo
 		end
 
-		function TargetInfo.Update()
+		function TargetInfo.Update(dt)
 			local cfg = ESPSettings[Type]
 			if not cfg or not cfg.Enabled then
 				if Objects["TargetHolder"] then Objects["TargetHolder"].Visible = false end
@@ -532,11 +610,14 @@ do
 			if #CharacterObjects.Children ~= #CurrentChildren then CharacterObjects.Children = CurrentChildren return end
 			if #CharacterObjects.Descendants ~= #CurrentDescendants then CharacterObjects.Descendants = CurrentDescendants return end
 
-			TargetInfo.LastTick = os_clock()
+			local NowClock = os_clock()
+			local Elapsed = math_max(dt or (NowClock - TargetInfo.LastTick), 0)
+			TargetInfo.LastTick = NowClock
 			Objects["TargetHolder"].Visible = false
 			Objects["Highlight"].Enabled = false
 
 			if (not cfg.LocalPlayer) and Target == Client then return end
+			if cfg.TeamCheck and IsPlayer and Target ~= Client and Utility.IsTeammate(Target) then return end
 			if not CharacterObjects.Character then return end
 
 			if IsPlayer then
@@ -634,7 +715,10 @@ do
 				local Bar, BarOutline, BarGradient = Objects[BarName], Objects[BarName .. "Outline"], Objects[BarName .. "Gradient"]
 				local NewParent = Objects[BarInfo.Position .. "BarHolder"]
 				if BarInfo.Enabled and IsPlayer then
-					local BarValue = math_clamp(BarInfo.Type(Target, CharacterObjects) or 0, 0, 1)
+					local TargetValue = math_clamp(BarInfo.Type(Target, CharacterObjects) or 0, 0, 1)
+					local BarValue = Utility.LerpBar(BarSmoothed[BarName], TargetValue, Elapsed, BAR_LERP_UP_ALPHA, BAR_LERP_DOWN_ALPHA)
+					BarSmoothed[BarName] = BarValue
+
 					local BarSizes = {
 						["Top"] = UDim2_new(BarValue, 0, 0, 1),
 						["Bottom"] = UDim2_new(BarValue, 0, 0, 1),
@@ -647,32 +731,24 @@ do
 						["Left"] = UDim2_new(0, 1, 1, 0),
 						["Right"] = UDim2_new(0, 1, 1, 0),
 					}
-					local GradientRotations = {
-						["Top"] = { -180, Vector2_new(1 - BarValue, 0) },
-						["Bottom"] = { -180, Vector2_new(1 - BarValue, 0) },
-						["Left"] = { 90, Vector2_new(0, BarValue - 1) },
-						["Right"] = { 90, Vector2_new(0, BarValue - 1) },
-					}
 					local BarPositions = {
 						["Top"] = { Vector2_new(0, 0), UDim2_new(0, 0, 0, 0) },
 						["Bottom"] = { Vector2_new(0, 0), UDim2_new(0, 0, 0, 0) },
 						["Left"] = { Vector2_new(0, 1), UDim2_new(0, 0, 1, 0) },
 						["Right"] = { Vector2_new(0, 1), UDim2_new(0, 0, 1, 0) },
 					}
+					local seq, rot, offset = Utility.GetBarGradient(BarInfo.Color, BarInfo.MovingGradient, BarInfo.Position, BarValue, NowClock)
 					NewParent.Visible = true
 					Bar.AnchorPoint = BarPositions[BarInfo.Position][1]
 					Bar.Position = BarPositions[BarInfo.Position][2]
 					Bar.Size = BarSizes[BarInfo.Position]
 					BarOutline.Parent = NewParent
 					BarOutline.Size = OutlineSizes[BarInfo.Position]
-					BarGradient.Rotation = GradientRotations[BarInfo.Position][1]
-					BarGradient.Offset = GradientRotations[BarInfo.Position][2]
-					BarGradient.Color = ColorSequence_new {
-						ColorSequenceKeypoint_new(0, BarInfo.Color[1]),
-						ColorSequenceKeypoint_new(0.5, BarInfo.Color[2]),
-						ColorSequenceKeypoint_new(1, BarInfo.Color[3]),
-					}
+					BarGradient.Rotation = rot
+					BarGradient.Offset = offset
+					BarGradient.Color = seq
 				else
+					BarSmoothed[BarName] = nil
 					NewParent.Visible = false
 				end
 
@@ -850,10 +926,10 @@ do
 	Utility.AddConnection(Players.PlayerRemoving, LPH_NO_VIRTUALIZE(function(Player)
 		ESP.RemoveTarget(Player, "Players")
 	end))
-	Utility.AddConnection(RunService.PreRender, LPH_NO_VIRTUALIZE(function()
+	Utility.AddConnection(RunService.PreRender, LPH_NO_VIRTUALIZE(function(dt)
 		for Type, _ in ESP.Settings do
 			for _, Target in ESP.Targets[Type] do
-				Target.Update()
+				Target.Update(dt)
 			end
 		end
 	end))
@@ -903,6 +979,11 @@ GeneralBox:AddToggle("ESPLocalPlayer", {
 	Text = "Local Player",
 	Default = P.LocalPlayer,
 	Callback = function(v) P.LocalPlayer = v end,
+})
+GeneralBox:AddToggle("ESPTeamCheck", {
+	Text = "Team Check",
+	Default = P.TeamCheck,
+	Callback = function(v) P.TeamCheck = v end,
 })
 GeneralBox:AddSlider("ESPRefreshRate", {
 	Text = "Refresh Rate",
@@ -1002,6 +1083,12 @@ BarsBox:AddToggle("HealthBar", {
 	:AddColorPicker("HPColor2", { Default = P.Bars.HealthBar.Color[2], Callback = function(c) P.Bars.HealthBar.Color[2] = c end })
 	:AddColorPicker("HPColor3", { Default = P.Bars.HealthBar.Color[3], Callback = function(c) P.Bars.HealthBar.Color[3] = c end })
 
+BarsBox:AddToggle("HealthBarMovingGradient", {
+	Text = "Moving Gradient",
+	Default = P.Bars.HealthBar.MovingGradient,
+	Callback = function(v) P.Bars.HealthBar.MovingGradient = v end,
+})
+
 BarsBox:AddDropdown("HealthBarPos", {
 	Text = "Health Bar Position",
 	Values = { "Left", "Right", "Top", "Bottom" },
@@ -1028,6 +1115,12 @@ BarsBox:AddToggle("ArmorBar", {
 }):AddColorPicker("ArmorColor1", { Default = P.Bars.ArmorBar.Color[1], Callback = function(c) P.Bars.ArmorBar.Color[1] = c end })
 	:AddColorPicker("ArmorColor2", { Default = P.Bars.ArmorBar.Color[2], Callback = function(c) P.Bars.ArmorBar.Color[2] = c end })
 	:AddColorPicker("ArmorColor3", { Default = P.Bars.ArmorBar.Color[3], Callback = function(c) P.Bars.ArmorBar.Color[3] = c end })
+
+BarsBox:AddToggle("ArmorBarMovingGradient", {
+	Text = "Moving Gradient",
+	Default = P.Bars.ArmorBar.MovingGradient,
+	Callback = function(v) P.Bars.ArmorBar.MovingGradient = v end,
+})
 
 BarsBox:AddDropdown("ArmorBarPos", {
 	Text = "Armor Bar Position",
@@ -1109,7 +1202,7 @@ TextBox:AddToggle("NameESP", {
 	Callback = function(c, t) P.Name.Color = c; P.Name.Transparency = t or 0 end,
 })
 TextBox:AddToggle("TeamFlagESP", {
-	Text = "Team Flag [team]",
+	Text = "Team Flag",
 	Default = P.TeamFlag.Enabled,
 	Callback = function(v) P.TeamFlag.Enabled = v end,
 }):AddColorPicker("TeamFlagColor", {
@@ -1118,7 +1211,7 @@ TextBox:AddToggle("TeamFlagESP", {
 	Callback = function(c, t) P.TeamFlag.Color = c; P.TeamFlag.Transparency = t or 0 end,
 })
 TextBox:AddToggle("TeamFlagUseTeamColor", {
-	Text = "Team Flag Use Team Color",
+	Text = "Use Team Color",
 	Default = P.TeamFlag.UseTeamColor,
 	Callback = function(v) P.TeamFlag.UseTeamColor = v end,
 })
