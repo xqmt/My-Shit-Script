@@ -1,0 +1,2137 @@
+--!nocheck
+local skibidi = game:GetService("Players")
+local sigma = game:GetService("RunService")
+local ohio = game:GetService("Lighting")
+local rizz = game:GetService("TweenService")
+local gyatt = game:GetService("ContentProvider")
+local fanum = skibidi.LocalPlayer or skibidi.PlayerAdded:Wait()
+local tax = workspace.CurrentCamera
+local mewing = "https://raw.githubusercontent.com/xqmt/awesome-library/refs/heads/main/"
+local brainrot, grimace = pcall(function()
+	return loadstring(game:HttpGet(mewing .. "library.lua"))()
+end)
+if not brainrot or type(grimace) ~= "table" then
+	warn("[neuro.net] failed to load ui library:", grimace)
+	return
+end
+
+local duke = grimace
+local kai = duke.Flags
+local baby = duke.Options
+local edge = duke.Theme
+duke.Folder = "neuro.net"
+duke.ConfigFolder = "neuro.net/configs"
+duke.MenuKey = Enum.KeyCode.RightShift
+duke.TweenTime = 0.25
+duke.NotifyPosition = "Top Right"
+
+local goon = {
+	["starlight"] = 134645216613107,
+	["Heart"] = 107538567420590,
+	["heavenly"] = 139300897520961,
+	["angel"] = 97658130917593,
+	["wind"] = 80694081850877,
+	["flow"] = 119913533725648,
+	["star"] = 73754563740680,
+	["Fire"] = 88798731377035,
+	["aura_822"] = 82221168442288,
+	["aura_988"] = 98817877173339,
+	["aura_1300"] = 130089345934581,
+	["aura_925"] = 92507151886979,
+	["aura_75177"] = 75177102426533,
+}
+local sussy = {
+	"starlight", "Heart", "heavenly",
+	"angel", "wind", "flow",
+	"star", "Fire", "aura_822", "aura_988",
+	"aura_1300", "aura_925", "aura_75177"
+}
+local baka = {
+	"6091341618",
+	"109392249558610",
+	"6091329339",
+}
+local uwu = {
+	["6091341618"] = 6091341618,
+	["109392249558610"] = 109392249558610,
+	["6091329339"] = 6091329339,
+}
+local owo = "6091341618"
+local amogus = uwu[owo]
+local imposter = "rbxassetid://" .. tostring(amogus)
+
+local cap = {
+	"87663017730692",
+	"100458800142420",
+	"87552111584825",
+}
+local no_cap = {
+	["87663017730692"] = 87663017730692,
+	["100458800142420"] = 100458800142420,
+	["87552111584825"] = 87552111584825,
+}
+
+local delulu = false
+local cooked = Color3.fromRGB(140, 176, 255)
+local mid = "87663017730692"
+local ratio = 11.5
+local aura_loss = 0.65
+local slap = 210
+local yeet = {}
+local vibe = {}
+local cope = 0
+local seethe = {}
+
+local r6_map = {
+	["Torso"] = { "UpperTorso", "LowerTorso" },
+	["Left Arm"] = { "LeftUpperArm", "LeftLowerArm", "LeftHand" },
+	["Right Arm"] = { "RightUpperArm", "RightLowerArm", "RightHand" },
+	["Left Leg"] = { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" },
+	["Right Leg"] = { "RightUpperLeg", "RightLowerLeg", "RightFoot" },
+	["Head"] = { "Head" },
+	["HumanoidRootPart"] = { "HumanoidRootPart" },
+}
+local r15_map = {
+	["UpperTorso"] = { "Torso" },
+	["LowerTorso"] = { "Torso" },
+	["LeftUpperArm"] = { "Left Arm" },
+	["LeftLowerArm"] = { "Left Arm" },
+	["LeftHand"] = { "Left Arm" },
+	["RightUpperArm"] = { "Right Arm" },
+	["RightLowerArm"] = { "Right Arm" },
+	["RightHand"] = { "Right Arm" },
+	["LeftUpperLeg"] = { "Left Leg" },
+	["LeftLowerLeg"] = { "Left Leg" },
+	["LeftFoot"] = { "Left Leg" },
+	["RightUpperLeg"] = { "Right Leg" },
+	["RightLowerLeg"] = { "Right Leg" },
+	["RightFoot"] = { "Right Leg" },
+	["Head"] = { "Head" },
+	["HumanoidRootPart"] = { "HumanoidRootPart" },
+}
+
+local function bonk(char)
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.RigType == Enum.HumanoidRigType.R6 then
+		return "R6"
+	elseif hum and hum.RigType == Enum.HumanoidRigType.R15 then
+		return "R15"
+	end
+	return char:FindFirstChild("UpperTorso") and "R15" or "R6"
+end
+
+local function yoink(char, part_name)
+	local direct = char:FindFirstChild(part_name)
+	if direct and direct:IsA("BasePart") then
+		return { direct }
+	end
+	local rig = bonk(char)
+	local map = (rig == "R15") and r6_map[part_name] or r15_map[part_name]
+	local out = {}
+	if map then
+		for _, mapped_name in ipairs(map) do
+			local p = char:FindFirstChild(mapped_name)
+			if p and p:IsA("BasePart") then
+				table.insert(out, p)
+			end
+		end
+	end
+	return out
+end
+
+local function bruh(char)
+	local parts = {}
+	for _, name in ipairs({ "Torso", "UpperTorso", "LowerTorso" }) do
+		local p = char:FindFirstChild(name)
+		if p and p:IsA("BasePart") then
+			table.insert(parts, p)
+		end
+	end
+	if #parts == 0 then
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp then table.insert(parts, hrp) end
+	end
+	return parts
+end
+
+local zesty = {}
+local function sniff(key, id)
+	if zesty[key] then
+		return zesty[key]
+	end
+	local num_id = tonumber(id)
+	if not num_id or num_id <= 0 then
+		return nil
+	end
+	local ok, res = pcall(function()
+		return game:GetObjects("rbxassetid://" .. tostring(num_id))
+	end)
+	if ok and type(res) == "table" and #res > 0 then
+		local folder = Instance.new("Folder")
+		folder.Name = key
+		for _, item in ipairs(res) do
+			if typeof(item) == "Instance" then
+				item.Parent = folder
+			end
+		end
+		if #folder:GetChildren() > 0 then
+			zesty[key] = folder
+			return folder
+		else
+			folder:Destroy()
+		end
+	end
+	return nil
+end
+
+local drip = {}
+task.spawn(function()
+	for name, id in pairs(goon) do
+		local holder = sniff("aura_" .. name, id)
+		if holder then
+			drip[name] = holder
+		end
+	end
+end)
+
+local clout = false
+local aura_drip = {
+	Color3.fromRGB(140, 176, 255),
+	Color3.fromRGB(185, 130, 255),
+	Color3.fromRGB(255, 135, 205),
+}
+local aura_flex = { true, true, true }
+local aura_pick = {}
+local aura_spit = {}
+
+local function flex_check()
+	local active = {}
+	for i = 1, 3 do
+		if aura_flex[i] and typeof(aura_drip[i]) == "Color3" then
+			table.insert(active, aura_drip[i])
+		end
+	end
+	if #active == 0 then
+		return { Color3.new(1, 1, 1) }
+	end
+	return active
+end
+
+local function drip_seq()
+	local cols = flex_check()
+	if #cols == 1 then
+		return ColorSequence.new(cols[1])
+	elseif #cols == 2 then
+		return ColorSequence.new({
+			ColorSequenceKeypoint.new(0, cols[1]),
+			ColorSequenceKeypoint.new(1, cols[2]),
+		})
+	end
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, cols[1]),
+		ColorSequenceKeypoint.new(0.5, cols[2]),
+		ColorSequenceKeypoint.new(1, cols[3]),
+	})
+end
+
+local function wipe_spit()
+	for i = #aura_spit, 1, -1 do
+		local obj = aura_spit[i]
+		if obj and obj.Parent then
+			pcall(function()
+				obj:Destroy()
+			end)
+		end
+		table.remove(aura_spit, i)
+	end
+end
+
+local function is_bulb(inst)
+	return inst:IsA("PointLight") or inst:IsA("SurfaceLight") or inst:IsA("SpotLight")
+end
+
+local function paint_drip(inst, seq)
+	if is_bulb(inst) then
+		return
+	elseif inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") then
+		inst.Color = seq
+	end
+	for _, child in ipairs(inst:GetDescendants()) do
+		paint_drip(child, seq)
+	end
+end
+
+local function is_vfx(inst)
+	return inst:IsA("ParticleEmitter")
+		or inst:IsA("Beam")
+		or inst:IsA("Trail")
+		or inst:IsA("Attachment")
+end
+
+local function swap_att(root_clone, att_map)
+	for _, desc in ipairs(root_clone:GetDescendants()) do
+		if desc:IsA("Beam") or desc:IsA("Trail") then
+			if desc.Attachment0 and att_map[desc.Attachment0] then
+				desc.Attachment0 = att_map[desc.Attachment0]
+			end
+			if desc.Attachment1 and att_map[desc.Attachment1] then
+				desc.Attachment1 = att_map[desc.Attachment1]
+			end
+		end
+	end
+end
+
+local function map_att(src_root, cln_root)
+	local att_map = {}
+	local src_atts = {}
+	local cln_atts = {}
+	for _, d in ipairs(src_root:GetDescendants()) do
+		if d:IsA("Attachment") then
+			table.insert(src_atts, d)
+		end
+	end
+	for _, d in ipairs(cln_root:GetDescendants()) do
+		if d:IsA("Attachment") then
+			table.insert(cln_atts, d)
+		end
+	end
+	for i = 1, math.min(#src_atts, #cln_atts) do
+		att_map[src_atts[i]] = cln_atts[i]
+	end
+	return att_map
+end
+
+local function slap_one(src_inst, target_part, extra_map)
+	if not target_part or not src_inst or is_bulb(src_inst) then return end
+	local cloned = src_inst:Clone()
+	for _, desc in ipairs(cloned:GetDescendants()) do
+		if is_bulb(desc) then
+			desc:Destroy()
+		end
+	end
+	local att_map = map_att(src_inst, cloned)
+	if extra_map then
+		for k, v in pairs(extra_map) do
+			att_map[k] = v
+		end
+	end
+	swap_att(cloned, att_map)
+	if cloned:IsA("BasePart") then
+		cloned.Anchored = false
+		cloned.CanCollide = false
+		cloned.Massless = true
+		cloned.CFrame = target_part.CFrame
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = target_part
+		weld.Part1 = cloned
+		weld.Parent = cloned
+		table.insert(aura_spit, weld)
+	end
+	cloned.Name = "\0\0"
+	cloned.Parent = target_part
+	table.insert(aura_spit, cloned)
+end
+
+local function slap_aura(char, hrp, torso_parts, template_folder)
+	local root_clone = template_folder:Clone()
+	for _, desc in ipairs(root_clone:GetDescendants()) do
+		if is_bulb(desc) then
+			desc:Destroy()
+		end
+	end
+	paint_drip(root_clone, drip_seq())
+	local global_map = {}
+	local function reg_atts(src_parent, cln_parent)
+		if src_parent:IsA("Attachment") and cln_parent:IsA("Attachment") then
+			global_map[src_parent] = cln_parent
+		end
+		local src_c = src_parent:GetChildren()
+		local cln_c = cln_parent:GetChildren()
+		for i = 1, math.min(#src_c, #cln_c) do
+			reg_atts(src_c[i], cln_c[i])
+		end
+	end
+	reg_atts(template_folder, root_clone)
+	for _, child in ipairs(root_clone:GetChildren()) do
+		if is_bulb(child) then
+			continue
+		end
+		local mapped = yoink(char, child.Name)
+		if #mapped > 0 then
+			for _, target_part in ipairs(mapped) do
+				for _, sub in ipairs(child:GetChildren()) do
+					slap_one(sub, target_part, global_map)
+				end
+				if child:IsA("BasePart") then
+					slap_one(child, target_part, global_map)
+				end
+			end
+		elseif child:IsA("Folder") or child:IsA("Model") or child:IsA("Accessory") or child:IsA("Tool") then
+			local handled = false
+			for _, sub in ipairs(child:GetChildren()) do
+				local sub_targets = yoink(char, sub.Name)
+				if #sub_targets > 0 then
+					handled = true
+					for _, t_part in ipairs(sub_targets) do
+						for _, eff in ipairs(sub:GetChildren()) do
+							slap_one(eff, t_part, global_map)
+						end
+					end
+				end
+			end
+			if not handled then
+				local has_eff = false
+				for _, desc in ipairs(child:GetDescendants()) do
+					if is_vfx(desc) or desc:IsA("BasePart") then
+						has_eff = true
+						slap_one(desc, hrp, global_map)
+						if desc:IsA("ParticleEmitter") then
+							for _, t_part in ipairs(torso_parts) do
+								slap_one(desc, t_part, global_map)
+							end
+						end
+					end
+				end
+				if not has_eff then
+					slap_one(child, hrp, global_map)
+				end
+			end
+		elseif is_vfx(child) or child:IsA("BasePart") then
+			slap_one(child, hrp, global_map)
+			if child:IsA("ParticleEmitter") then
+				for _, t_part in ipairs(torso_parts) do
+					slap_one(child, t_part, global_map)
+				end
+			end
+		end
+	end
+	root_clone:Destroy()
+end
+
+local function sync_aura()
+	wipe_spit()
+	if not clout then return end
+	local char = fanum.Character
+	if not char then return end
+	local hrp = char:FindFirstChild("HumanoidRootPart") or char:WaitForChild("HumanoidRootPart", 5)
+	if not hrp then return end
+	local torso_parts = bruh(char)
+	for aura_name, is_sel in pairs(aura_pick) do
+		if is_sel then
+			local template = drip[aura_name]
+			if template then
+				slap_aura(char, hrp, torso_parts, template)
+			end
+		end
+	end
+end
+
+local skid_trail = false
+local trail_grad = true
+local trail_rgb = Color3.fromRGB(0, 255, 220)
+local trail_life = 0.65
+local trail_fat = 1.65
+local trail_glow = 1.0
+local trail_stack = 2
+local trail_objs = {}
+local trail_cache = {}
+
+local function load_trail(key)
+	local id = uwu[key]
+	if not id then return nil end
+	if trail_cache[key] then
+		return trail_cache[key]
+	end
+	local holder = sniff("trail_" .. tostring(key), id)
+	if holder then
+		trail_cache[key] = holder
+	end
+	return holder
+end
+
+task.spawn(function()
+	for _, key in ipairs(baka) do
+		load_trail(key)
+	end
+end)
+
+local function grab_trail()
+	local holder = load_trail(owo)
+	if holder then
+		for _, desc in ipairs(holder:GetDescendants()) do
+			if desc:IsA("Trail") then
+				return desc
+			end
+		end
+	end
+	return nil
+end
+
+local function wipe_trail()
+	for i = #trail_objs, 1, -1 do
+		local obj = trail_objs[i]
+		if obj and obj.Parent then
+			pcall(function()
+				obj:Destroy()
+			end)
+		end
+		table.remove(trail_objs, i)
+	end
+end
+
+local function trail_colors()
+	if trail_grad then
+		return drip_seq()
+	end
+	return ColorSequence.new(trail_rgb)
+end
+
+local function trail_widths()
+	local w = math.max(0.1, tonumber(trail_fat) or 1.65)
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, w * 1.15),
+		NumberSequenceKeypoint.new(0.55, w * 0.85),
+		NumberSequenceKeypoint.new(1, 0.08),
+	})
+end
+
+local function trail_fade()
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.65, 0.12),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+end
+
+local function foot_parts(char)
+	local out = {}
+	local seen = {}
+	local function push_parts(part_name)
+		for _, p in ipairs(yoink(char, part_name)) do
+			if not seen[p] then
+				seen[p] = true
+				table.insert(out, p)
+			end
+		end
+	end
+	push_parts("Left Leg")
+	push_parts("Right Leg")
+	return out
+end
+
+local function spawn_trail_seg(part, pos_a, pos_b, c_seq, w_seq, t_seq, life, glow, idx)
+	if not part or not part:IsA("BasePart") then return end
+	local att0 = Instance.new("Attachment")
+	att0.Name = "NeonTrailAtt0_" .. tostring(idx)
+	att0.Position = pos_a
+	att0.Parent = part
+	local att1 = Instance.new("Attachment")
+	att1.Name = "NeonTrailAtt1_" .. tostring(idx)
+	att1.Position = pos_b
+	att1.Parent = part
+	local tpl = grab_trail()
+	local trail = tpl and tpl:Clone() or Instance.new("Trail")
+	trail.Name = "NeonHvHTrail_" .. tostring(idx)
+	trail.Attachment0 = att0
+	trail.Attachment1 = att1
+	trail.Texture = imposter
+	trail.TextureMode = Enum.TextureMode.Stretch
+	trail.Color = c_seq
+	trail.WidthScale = w_seq
+	trail.Transparency = t_seq
+	trail.Lifetime = math.max(0.1, tonumber(life) or 0.65)
+	trail.MinLength = 0.01
+	trail.FaceCamera = true
+	trail.LightEmission = math.clamp(tonumber(glow) or 1, 0, 1)
+	trail.LightInfluence = 0
+	trail.Parent = part
+	table.insert(trail_objs, att0)
+	table.insert(trail_objs, att1)
+	table.insert(trail_objs, trail)
+end
+
+local function sync_trail()
+	wipe_trail()
+	if not skid_trail then return end
+	local char = fanum.Character
+	if not char then return end
+	amogus = uwu[owo] or 6091341618
+	imposter = "rbxassetid://" .. tostring(amogus)
+	local c_seq = trail_colors()
+	local w_seq = trail_widths()
+	local t_seq = trail_fade()
+	local feet = foot_parts(char)
+	for _, part in ipairs(feet) do
+		local y_off = -((part.Size.Y * 0.5) - 0.05)
+		for layer = 1, trail_stack do
+			local z_spread = 0.35 + (layer - 1) * 0.18
+			local y_layer = y_off + (layer - 1) * 0.12
+			spawn_trail_seg(
+				part,
+				Vector3.new(0, y_layer, -z_spread),
+				Vector3.new(0, y_layer, z_spread),
+				c_seq,
+				w_seq,
+				t_seq,
+				trail_life,
+				trail_glow,
+				layer
+			)
+		end
+	end
+end
+
+local function wipe_circles()
+	for i = #yeet, 1, -1 do
+		local entry = yeet[i]
+		if entry then
+			if entry.conn then
+				entry.conn:Disconnect()
+			end
+			if entry.plate and entry.plate.Parent then
+				pcall(function()
+					entry.plate:Destroy()
+				end)
+			end
+		end
+		table.remove(yeet, i)
+	end
+end
+
+local function wipe_hooks()
+	for i = #vibe, 1, -1 do
+		local c = vibe[i]
+		if c then
+			c:Disconnect()
+		end
+		table.remove(vibe, i)
+	end
+end
+
+local function resolve_ring(key)
+	local clean = tostring(key or "")
+	local id = no_cap[clean] or tonumber(clean) or 87663017730692
+	local raw_uri = "rbxassetid://" .. tostring(id)
+	if seethe[id] ~= nil then
+		return seethe[id]
+	end
+	pcall(function()
+		gyatt:PreloadAsync({ raw_uri })
+	end)
+	local holder = sniff("jump_" .. tostring(id), id)
+	if holder then
+		for _, desc in ipairs(holder:GetDescendants()) do
+			if desc:IsA("Decal") and desc.Texture ~= "" then
+				seethe[id] = desc.Texture
+				return desc.Texture
+			elseif desc:IsA("ImageLabel") and desc.Image ~= "" then
+				seethe[id] = desc.Image
+				return desc.Image
+			elseif desc:IsA("ParticleEmitter") and desc.Texture ~= "" then
+				seethe[id] = desc.Texture
+				return desc.Texture
+			end
+		end
+	end
+	seethe[id] = raw_uri
+	return raw_uri
+end
+
+local function pop_ring(pos, normal_vec)
+	if not delulu then return end
+	local now = os.clock()
+	if now - cope < 0.08 then return end
+	cope = now
+	local normal = (typeof(normal_vec) == "Vector3" and normal_vec.Magnitude > 0.01)
+		and normal_vec.Unit
+		or Vector3.new(0, 1, 0)
+	local max_studs = math.max(3, tonumber(ratio) or 11.5)
+	local start_studs = math.max(1.2, max_studs * 0.16)
+	local plate = Instance.new("Part")
+	plate.Name = "neuroJumpCirclePlate"
+	plate.Anchored = true
+	plate.CanCollide = false
+	plate.CanQuery = false
+	plate.CanTouch = false
+	plate.CastShadow = false
+	plate.Transparency = 1
+	plate.Material = Enum.Material.SmoothPlastic
+	plate.Size = Vector3.new(start_studs, 0.05, start_studs)
+	local right_vec = Vector3.new(1, 0, 0)
+	if math.abs(normal:Dot(right_vec)) > 0.95 then
+		right_vec = Vector3.new(0, 0, 1)
+	end
+	local tangent_z = normal:Cross(right_vec).Unit
+	local tangent_x = tangent_z:Cross(normal).Unit
+	plate.CFrame = CFrame.fromMatrix(pos + normal * 0.08, tangent_x, normal, -tangent_z)
+	plate.Parent = workspace
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "neuroJumpCircleSurfaceGui"
+	gui.Face = Enum.NormalId.Top
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 64
+	gui.LightInfluence = 0
+	gui.Brightness = 2.5
+	gui.AlwaysOnTop = false
+	gui.ClipsDescendants = false
+	gui.Parent = plate
+	local solid = cooked
+	local img_uri = resolve_ring(mid)
+	local fallback_frame = Instance.new("Frame")
+	fallback_frame.Name = "FallbackRing"
+	fallback_frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	fallback_frame.Position = UDim2.fromScale(0.5, 0.5)
+	fallback_frame.Size = UDim2.fromScale(0.92, 0.92)
+	fallback_frame.BackgroundTransparency = 1
+	fallback_frame.Parent = gui
+	local fallback_corner = Instance.new("UICorner")
+	fallback_corner.CornerRadius = UDim.new(1, 0)
+	fallback_corner.Parent = fallback_frame
+	local fallback_stroke = Instance.new("UIStroke")
+	fallback_stroke.Color = solid
+	fallback_stroke.Thickness = 4
+	fallback_stroke.Transparency = 1
+	fallback_stroke.Parent = fallback_frame
+	local main_ring = Instance.new("ImageLabel")
+	main_ring.Name = "MainRing"
+	main_ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	main_ring.Position = UDim2.fromScale(0.5, 0.5)
+	main_ring.Size = UDim2.fromScale(0.98, 0.98)
+	main_ring.BackgroundTransparency = 1
+	main_ring.Image = img_uri
+	main_ring.ImageColor3 = solid
+	main_ring.ImageTransparency = 1
+	main_ring.ScaleType = Enum.ScaleType.Fit
+	main_ring.Parent = gui
+	local dur = math.max(0.25, tonumber(aura_loss) or 0.65)
+	local t0 = os.clock()
+	local entry = { plate = plate, conn = nil }
+	table.insert(yeet, entry)
+	local conn
+	conn = sigma.RenderStepped:Connect(function(dt)
+		local elapsed = os.clock() - t0
+		local t = math.clamp(elapsed / dur, 0, 1)
+		local ease_out = 1 - ((1 - t) ^ 2.4)
+		local cur_studs = start_studs + (max_studs - start_studs) * ease_out
+		plate.Size = Vector3.new(cur_studs, 0.05, cur_studs)
+		main_ring.Rotation = (main_ring.Rotation + slap * dt) % 360
+		local fade_in_end = 0.16
+		local main_alpha
+		if t < fade_in_end then
+			local in_t = t / fade_in_end
+			local smooth_in = in_t * in_t * (3 - 2 * in_t)
+			main_alpha = 1 - smooth_in
+		else
+			local out_t = (t - fade_in_end) / (1 - fade_in_end)
+			local smooth_out = out_t ^ 1.65
+			main_alpha = smooth_out
+		end
+		main_ring.ImageTransparency = math.clamp(main_alpha, 0, 1)
+		local missing = not main_ring.IsLoaded
+		fallback_stroke.Transparency = missing and math.clamp(main_alpha + 0.25, 0, 1) or 1
+		if t >= 1 then
+			if conn then conn:Disconnect() end
+			if plate and plate.Parent then
+				plate:Destroy()
+			end
+			local idx = table.find(yeet, entry)
+			if idx then
+				table.remove(yeet, idx)
+			end
+		end
+	end)
+	entry.conn = conn
+end
+
+local function hook_ring(char)
+	wipe_hooks()
+	if not char then return end
+	local hum = char:WaitForChild("Humanoid", 5)
+	if not hum then return end
+	local function floor_info()
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if not hrp then return nil, nil end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { char }
+		local ray = workspace:Raycast(hrp.Position, Vector3.new(0, -10, 0), params)
+		if ray then
+			return ray.Position, ray.Normal
+		end
+		return hrp.Position - Vector3.new(0, 2.8, 0), Vector3.new(0, 1, 0)
+	end
+	local c1 = hum.Jumping:Connect(function(active)
+		if active and delulu then
+			local pos, normal = floor_info()
+			if pos then pop_ring(pos, normal) end
+		end
+	end)
+	local c2 = hum.StateChanged:Connect(function(_, new_state)
+		if new_state == Enum.HumanoidStateType.Jumping and delulu then
+			local pos, normal = floor_info()
+			if pos then pop_ring(pos, normal) end
+		end
+	end)
+	table.insert(vibe, c1)
+	table.insert(vibe, c2)
+end
+
+local hat_drip = true
+local leg_gone = false
+local skull_gone = false
+local hat_obj = nil
+local hat_rgb = Color3.fromRGB(255, 105, 180)
+local hat_conn = nil
+local kor_mesh = "rbxassetid://101851696"
+local kor_tex = "rbxassetid://101851254"
+local edgy_grey = Color3.fromRGB(64, 64, 64)
+
+local function yeet_hat()
+	if hat_conn then
+		hat_conn:Disconnect()
+		hat_conn = nil
+	end
+	local char = fanum.Character
+	if char then
+		local head = char:FindFirstChild("Head")
+		if head then
+			local existing = head:FindFirstChild("ChinaHatAdornment")
+			if existing then
+				existing:Destroy()
+			end
+		end
+	end
+	hat_obj = nil
+end
+
+local function pop_hat()
+	yeet_hat()
+	if not hat_drip then return end
+	local char = fanum.Character
+	if not char then return end
+	local head = char:FindFirstChild("Head") or char:WaitForChild("Head", 5)
+	if not head then return end
+	local hat = Instance.new("ConeHandleAdornment")
+	hat.Name = "ChinaHatAdornment"
+	hat.Adornee = head
+	hat.Parent = head
+	hat.Height = 0.8
+	hat.Radius = 1.8
+	hat.CFrame = CFrame.new(0, 0.5, 0) * CFrame.Angles(math.rad(90), 0, 0)
+	hat.Color3 = hat_rgb
+	hat.Transparency = 0.1
+	hat.AlwaysOnTop = true
+	hat_obj = hat
+	hat_conn = sigma.RenderStepped:Connect(function()
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if not hat or not hat.Parent or not hum or hum.Health <= 0 then
+			yeet_hat()
+		end
+	end)
+end
+
+local function flex_leg()
+	if not leg_gone then return end
+	local char = fanum.Character
+	if not char then return end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+	if hum.RigType == Enum.HumanoidRigType.R15 then
+		local rf = char:FindFirstChild("RightFoot")
+		local rl = char:FindFirstChild("RightLowerLeg")
+		local ru = char:FindFirstChild("RightUpperLeg")
+		if ru and rl and rf then
+			rf.Transparency = 1
+			rl.Transparency = 1
+			ru.MeshId = "http://www.roblox.com/asset/?id=902942096"
+			ru.TextureID = "http://www.roblox.com/asset/?id=902843398"
+			ru.Color = Color3.new(1, 1, 1)
+			ru.Transparency = 0
+		end
+	else
+		local right_leg = char:FindFirstChild("Right Leg")
+		if right_leg then
+			for _, v in ipairs(char:GetChildren()) do
+				if v:IsA("CharacterMesh") and v.BodyPart == Enum.BodyPart.RightLeg then
+					v:Destroy()
+				end
+			end
+			local mesh = right_leg:FindFirstChildOfClass("SpecialMesh")
+			if not mesh then
+				mesh = Instance.new("SpecialMesh")
+				mesh.Parent = right_leg
+			end
+			right_leg.Color = edgy_grey
+			right_leg.Transparency = 0
+			mesh.MeshType = Enum.MeshType.FileMesh
+			mesh.MeshId = kor_mesh
+			mesh.TextureId = kor_tex
+			mesh.Scale = Vector3.new(1, 1, 1)
+		end
+	end
+end
+
+local function unskull()
+	local char = fanum.Character
+	if char then
+		local head = char:FindFirstChild("Head")
+		if head then
+			head.LocalTransparencyModifier = 0
+		end
+	end
+end
+
+task.spawn(function()
+	while true do
+		if leg_gone and fanum.Character then
+			flex_leg()
+		end
+		task.wait(0.5)
+	end
+end)
+
+sigma.RenderStepped:Connect(function()
+	if skull_gone and fanum.Character then
+		local head = fanum.Character:FindFirstChild("Head")
+		if head then
+			head.LocalTransparencyModifier = 1
+		end
+	end
+end)
+
+local sky_on = false
+local sky_pick = "Minecraft"
+local sky_ids = {
+	["Minecraft"] = "rbxassetid://96736589365838",
+	["Minecraft 2"] = "rbxassetid://117301665698887",
+	["dark star"] = "rbxassetid://4951222008",
+	["snow"] = "rbxassetid://4604073339",
+	["realistic"] = "rbxassetid://8464073887",
+	["solid black"] = "rbxassetid://12300321824",
+	["blue"] = "rbxassetid://90988519",
+}
+local fog_on = false
+local fog_tint = Color3.fromRGB(178, 200, 255)
+local fog_decay = Color3.fromRGB(255, 178, 120)
+local fog_glare = 0.4
+local fog_haze = 1.2
+local fog_off = 0.25
+local fog_dense = 0.35
+local fov_drip = 70
+local blur_on = false
+local blur_pow = 1.5
+local last_look = tax.CFrame.LookVector
+
+-- ============ WEATHER SYSTEM ============
+local weather_state = {
+	enabled = false,
+	part = nil,
+	particle = nil,
+	color = Color3.fromRGB(255, 255, 255),
+	rate = 1000,
+	amount = 1.0,
+	snow_size = 1.0,
+	speed_scale = 0.45,
+	type = "rain",
+	conn = nil,
+}
+
+local weather_types = {
+	["rain"] = {
+		Speed = NumberRange.new(60, 60),
+		LockedToPart = true,
+		Rate = 600,
+		Texture = "rbxassetid://1822883048",
+		EmissionDirection = Enum.NormalId.Bottom,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.25, 0.7842668294906616),
+			NumberSequenceKeypoint.new(0.75, 0.7842668294906616),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Lifetime = NumberRange.new(0.800000011920929, 0.800000011920929),
+		LightEmission = 0.05000000074505806,
+		LightInfluence = 0.8999999761581421,
+		Orientation = Enum.ParticleOrientation.FacingCameraWorldUp,
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 10),
+			NumberSequenceKeypoint.new(1, 10),
+		}),
+	},
+	["snow"] = {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.7374999523162842),
+			NumberSequenceKeypoint.new(0.973, 0.768750011920929),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Texture = "http://www.roblox.com/asset/?id=99851851",
+		SpreadAngle = Vector2.new(50, 50),
+		Speed = NumberRange.new(30, 30),
+		LightEmission = 0.5,
+		Rate = 1000,
+		EmissionDirection = Enum.NormalId.Bottom,
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.33096909523010254),
+			NumberSequenceKeypoint.new(0.551, 0.40189146995544434),
+			NumberSequenceKeypoint.new(1, 0.33096909523010254),
+		}),
+	},
+	["light rain"] = {
+		LockedToPart = true,
+		Rate = 500,
+		Squash = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 3),
+			NumberSequenceKeypoint.new(1, 3),
+		}),
+		LightInfluence = 0.30000001192092896,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.435, 0),
+			NumberSequenceKeypoint.new(1, 0),
+		}),
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Speed = NumberRange.new(30, 50),
+		Lifetime = NumberRange.new(9, 9),
+		LightEmission = 0.5,
+		Brightness = 2,
+		EmissionDirection = Enum.NormalId.Bottom,
+		Orientation = Enum.ParticleOrientation.FacingCameraWorldUp,
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.20000000298023224),
+			NumberSequenceKeypoint.new(1, 0.20000000298023224),
+		}),
+	},
+}
+
+local function scale_number_sequence(seq, mult)
+	local keypoints = {}
+	for _, kp in ipairs(seq.Keypoints) do
+		table.insert(keypoints, NumberSequenceKeypoint.new(kp.Time, math.max(0.01, kp.Value * mult), kp.Envelope * mult))
+	end
+	return NumberSequence.new(keypoints)
+end
+
+local function apply_weather_params()
+	local particle = weather_state.particle
+	local data = weather_types[weather_state.type]
+	if not particle or not data then return end
+
+	local base_rate = tonumber(weather_state.rate) or data.Rate or 1000
+	particle.Rate = math.clamp(math.floor(base_rate * (tonumber(weather_state.amount) or 1)), 1, 15000)
+
+	if data.Speed then
+		local scale = tonumber(weather_state.speed_scale) or 1
+		particle.Speed = NumberRange.new(data.Speed.Min * scale, data.Speed.Max * scale)
+	end
+
+	if data.Size then
+		local size_mult = (weather_state.type == "snow") and (tonumber(weather_state.snow_size) or 1) or 1
+		particle.Size = scale_number_sequence(data.Size, size_mult)
+	end
+
+	particle.Color = ColorSequence.new(weather_state.color)
+end
+
+local function stop_weather()
+	if weather_state.conn then
+		weather_state.conn:Disconnect()
+		weather_state.conn = nil
+	end
+	if weather_state.part then
+		pcall(function()
+			weather_state.part:Destroy()
+		end)
+		weather_state.part = nil
+	end
+	weather_state.particle = nil
+end
+
+local function build_weather_particle()
+	local data = weather_types[weather_state.type]
+	if not data or not weather_state.part then return end
+
+	local particle = Instance.new("ParticleEmitter")
+	for prop, value in pairs(data) do
+		pcall(function()
+			particle[prop] = value
+		end)
+	end
+	particle.Parent = weather_state.part
+	weather_state.particle = particle
+	apply_weather_params()
+end
+
+local function start_weather()
+	stop_weather()
+
+	local part = Instance.new("Part")
+	part.Size = Vector3.new(40, 40, 85)
+	part.CanCollide = false
+	part.Massless = true
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Anchored = true
+	part.Name = "\0"
+	part.Parent = workspace
+	weather_state.part = part
+
+	build_weather_particle()
+
+	weather_state.conn = sigma.RenderStepped:Connect(function()
+		local cam = workspace.CurrentCamera
+		if cam and weather_state.part and weather_state.part.Parent then
+			weather_state.part.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, 20, 0))
+		end
+	end)
+end
+
+local function sync_sky()
+	for _, obj in ipairs(ohio:GetChildren()) do
+		if obj:IsA("Sky") and (obj.Name == "neuroSky" or obj.Name == "hooksenseSky" or obj.Name == "Sky") then
+			obj:Destroy()
+		end
+	end
+	if sky_on and sky_ids[sky_pick] then
+		local asset_id = sky_ids[sky_pick]
+		local ok, result = pcall(function()
+			return game:GetObjects(asset_id)[1]
+		end)
+		if ok and result and result:IsA("Sky") then
+			local new_sky = result:Clone()
+			new_sky.Name = "neuroSky"
+			new_sky.Parent = ohio
+		else
+			local new_sky = Instance.new("Sky")
+			new_sky.Name = "neuroSky"
+			new_sky.SkyboxBk = asset_id
+			new_sky.SkyboxDn = asset_id
+			new_sky.SkyboxFt = asset_id
+			new_sky.SkyboxLf = asset_id
+			new_sky.SkyboxRt = asset_id
+			new_sky.SkyboxUp = asset_id
+			new_sky.Parent = ohio
+		end
+	end
+end
+
+local function sync_atmos()
+	local atmos = ohio:FindFirstChildOfClass("Atmosphere")
+	if fog_on then
+		if not atmos then
+			atmos = Instance.new("Atmosphere")
+			atmos.Name = "neuroAtmosphere"
+			atmos.Parent = ohio
+		end
+		atmos.Color = fog_tint
+		atmos.Decay = fog_decay
+		atmos.Glare = fog_glare
+		atmos.Haze = fog_haze
+		atmos.Offset = fog_off
+		atmos.Density = fog_dense
+		if not ohio:FindFirstChildOfClass("Sky") then
+			local default_sky = Instance.new("Sky")
+			default_sky.Name = "neuroDefaultSky"
+			default_sky.Parent = ohio
+		end
+	else
+		if atmos then
+			atmos:Destroy()
+		end
+		if not sky_on then
+			local default_sky = ohio:FindFirstChild("neuroDefaultSky")
+			if default_sky then
+				default_sky:Destroy()
+			end
+		end
+	end
+end
+
+tax:GetPropertyChangedSignal("FieldOfView"):Connect(function()
+	if tax.FieldOfView ~= fov_drip then
+		tax.FieldOfView = fov_drip
+	end
+end)
+
+sigma.RenderStepped:Connect(function()
+	local blur_obj = ohio:FindFirstChild("neuroMotionBlur")
+	if blur_on then
+		if not blur_obj then
+			blur_obj = Instance.new("BlurEffect")
+			blur_obj.Name = "neuroMotionBlur"
+			blur_obj.Parent = ohio
+		end
+		local cur_look = tax.CFrame.LookVector
+		local diff = math.acos(math.clamp(cur_look:Dot(last_look), -1, 1))
+		local target = math.clamp(diff * 45 * blur_pow, 0, 56)
+		blur_obj.Size = blur_obj.Size + (target - blur_obj.Size) * 0.25
+		last_look = cur_look
+	elseif blur_obj then
+		blur_obj:Destroy()
+	end
+end)
+
+local function hook_char(char)
+	wipe_spit()
+	wipe_trail()
+	wipe_circles()
+	yeet_hat()
+	hook_ring(char)
+	local hum = char:WaitForChild("Humanoid", 5)
+	if hum then
+		hum.Died:Connect(function()
+			wipe_spit()
+			wipe_trail()
+			wipe_circles()
+			yeet_hat()
+		end)
+	end
+	task.wait(0.5)
+	if clout then
+		sync_aura()
+	end
+	if skid_trail then
+		sync_trail()
+	end
+	if hat_drip then
+		pop_hat()
+	end
+	if leg_gone then
+		flex_leg()
+	end
+end
+
+fanum.CharacterAdded:Connect(hook_char)
+if fanum.Character then
+	task.spawn(hook_char, fanum.Character)
+end
+
+local win = duke:Window({
+	Title = "ninja",
+	Version = "1.2",
+	Game = "universal",
+	Width = 560,
+	Height = 460,
+	BorderSpeed = 0.035,
+	Resizable = true,
+	MinSize = Vector2.new(440, 340),
+	MaxSize = Vector2.new(920, 720),
+	MobileToggle = true,
+	MobileTogglePos = UDim2.fromOffset(10, 56),
+})
+
+local vis_tab = win:Tab({ Name = "Visuals" })
+local world_tab = win:Tab({ Name = "World" })
+
+local sub_aura = vis_tab:SubTab({ Name = "Aura" })
+local aura_l = sub_aura:Section({ Name = "Aura rizz", Side = "Left" })
+local grad_r = sub_aura:Section({ Name = "Gradient", Side = "Right" })
+
+aura_l:Toggle({
+	Name = "Enable Aura",
+	Flag = "AuraEnabled",
+	Default = false,
+	Callback = function(state)
+		clout = state
+		if clout then
+			sync_aura()
+		else
+			wipe_spit()
+		end
+	end,
+})
+
+aura_l:Dropdown({
+	Name = "Select Auras",
+	Flag = "AuraSelection",
+	Multi = true,
+	Options = sussy,
+	Default = {},
+	Callback = function(selected)
+		table.clear(aura_pick)
+		if type(selected) == "table" then
+			for k, v in pairs(selected) do
+				if type(k) == "string" and v then
+					aura_pick[k] = true
+				elseif type(v) == "string" then
+					aura_pick[v] = true
+				end
+			end
+		end
+		if clout then
+			sync_aura()
+		end
+	end,
+})
+
+aura_l:Button({
+	Name = "Clear Selected",
+	Callback = function()
+		table.clear(aura_pick)
+		if baby.AuraSelection and baby.AuraSelection.Set then
+			pcall(function()
+				baby.AuraSelection:Set({})
+			end)
+		end
+		wipe_spit()
+		duke:Notify("Cleared selected auras", 2)
+	end,
+})
+
+local function grad_edit(idx, col)
+	if typeof(col) == "Color3" then
+		aura_drip[idx] = col
+		if clout then
+			sync_aura()
+		end
+		if skid_trail and trail_grad then
+			sync_trail()
+		end
+	end
+end
+
+local g1 = grad_r:Toggle({
+	Name = "Color (Start)",
+	Flag = "GradColor1Enable",
+	Default = true,
+	Callback = function(state)
+		aura_flex[1] = state
+		if clout then sync_aura() end
+		if skid_trail and trail_grad then sync_trail() end
+	end,
+})
+g1:AddColorpicker({
+	Title = "Gradient Color 1",
+	Flag = "GradColor1",
+	Default = aura_drip[1],
+	Callback = function(col)
+		grad_edit(1, col)
+	end,
+})
+
+local g2 = grad_r:Toggle({
+	Name = "Color (Middle)",
+	Flag = "GradColor2Enable",
+	Default = true,
+	Callback = function(state)
+		aura_flex[2] = state
+		if clout then sync_aura() end
+		if skid_trail and trail_grad then sync_trail() end
+	end,
+})
+g2:AddColorpicker({
+	Title = "Gradient Color 2",
+	Flag = "GradColor2",
+	Default = aura_drip[2],
+	Callback = function(col)
+		grad_edit(2, col)
+	end,
+})
+
+local g3 = grad_r:Toggle({
+	Name = "Color (End)",
+	Flag = "GradColor3Enable",
+	Default = true,
+	Callback = function(state)
+		aura_flex[3] = state
+		if clout then sync_aura() end
+		if skid_trail and trail_grad then sync_trail() end
+	end,
+})
+g3:AddColorpicker({
+	Title = "Gradient Color 3",
+	Flag = "GradColor3",
+	Default = aura_drip[3],
+	Callback = function(col)
+		grad_edit(3, col)
+	end,
+})
+
+grad_r:Button({
+	Name = "Rainbow Gradient Preset",
+	Callback = function()
+		local preset = {
+			Color3.fromRGB(255, 95, 135),
+			Color3.fromRGB(130, 220, 255),
+			Color3.fromRGB(255, 225, 110),
+		}
+		for i = 1, 3 do
+			aura_drip[i] = preset[i]
+			local opt = baby["GradColor" .. i]
+			if opt and opt.Set then
+				pcall(function()
+					opt:Set(preset[i])
+				end)
+			end
+		end
+		if clout then
+			sync_aura()
+		end
+		if skid_trail and trail_grad then
+			sync_trail()
+		end
+		duke:Notify("Applied 3-color gradient preset", 2)
+	end,
+})
+
+local sub_char = vis_tab:SubTab({ Name = "Character" })
+local char_l = sub_char:Section({ Name = "Character Visuals", Side = "Left" })
+
+local hat_tgl = char_l:Toggle({
+	Name = "China Hat",
+	Flag = "ChinaHatEnabled",
+	Default = hat_drip,
+	Callback = function(state)
+		hat_drip = state
+		if hat_drip then
+			pop_hat()
+		else
+			yeet_hat()
+		end
+	end,
+})
+hat_tgl:AddColorpicker({
+	Title = "China Hat Color",
+	Flag = "ChinaHatColor",
+	Default = hat_rgb,
+	Callback = function(col)
+		if typeof(col) == "Color3" then
+			hat_rgb = col
+			if hat_obj then
+				hat_obj.Color3 = hat_rgb
+			end
+		end
+	end,
+})
+
+char_l:Toggle({
+	Name = "Korblox",
+	Flag = "KorbloxEnabled",
+	Default = leg_gone,
+	Callback = function(state)
+		leg_gone = state
+		if leg_gone then
+			flex_leg()
+		end
+	end,
+})
+
+char_l:Toggle({
+	Name = "Headless",
+	Flag = "HeadlessEnabled",
+	Default = skull_gone,
+	Callback = function(state)
+		skull_gone = state
+		if not skull_gone then
+			unskull()
+		end
+	end,
+})
+
+local sub_trail = vis_tab:SubTab({ Name = "Other" })
+local trail_sec = sub_trail:Section({ Name = "Feet Trail", Side = "Left" })
+local ring_sec = sub_trail:Section({ Name = "Jump Circle", Side = "Right" })
+
+local trail_tgl = trail_sec:Toggle({
+	Name = "Enable Feet Trail",
+	Flag = "TrailEnabled",
+	Default = false,
+	Callback = function(state)
+		skid_trail = state
+		if skid_trail then
+			sync_trail()
+		else
+			wipe_trail()
+		end
+	end,
+})
+trail_tgl:AddColorpicker({
+	Title = "Trail Solid Color",
+	Flag = "TrailColor",
+	Default = trail_rgb,
+	Callback = function(col)
+		if typeof(col) == "Color3" then
+			trail_rgb = col
+			if skid_trail and not trail_grad then
+				sync_trail()
+			end
+		end
+	end,
+})
+
+trail_sec:Dropdown({
+	Name = "Asset ID",
+	Flag = "TrailAssetSelection",
+	Options = baka,
+	Default = owo,
+	Callback = function(val)
+		if type(val) == "string" and uwu[val] then
+			owo = val
+			amogus = uwu[val]
+			imposter = "rbxassetid://" .. tostring(amogus)
+			task.spawn(function()
+				load_trail(val)
+				if skid_trail then
+					sync_trail()
+				end
+			end)
+		end
+	end,
+})
+
+trail_sec:Toggle({
+	Name = "Use Aura Gradient",
+	Flag = "TrailUseGradient",
+	Default = true,
+	Callback = function(state)
+		trail_grad = state
+		if skid_trail then
+			sync_trail()
+		end
+	end,
+})
+
+if trail_sec.Slider then
+	trail_sec:Slider({
+		Name = "Trail Lifetime",
+		Flag = "TrailLifetime",
+		Min = 0.2,
+		Max = 2.0,
+		Default = trail_life,
+		Decimals = 2,
+		Callback = function(val)
+			trail_life = tonumber(val) or 0.65
+			if skid_trail then
+				sync_trail()
+			end
+		end,
+	})
+	trail_sec:Slider({
+		Name = "Trail Width",
+		Flag = "TrailWidth",
+		Min = 0.2,
+		Max = 6.0,
+		Default = trail_fat,
+		Decimals = 2,
+		Callback = function(val)
+			trail_fat = tonumber(val) or 1.65
+			if skid_trail then
+				sync_trail()
+			end
+		end,
+	})
+	trail_sec:Slider({
+		Name = "Trail Layers",
+		Flag = "TrailLayers",
+		Min = 1,
+		Max = 4,
+		Default = trail_stack,
+		Decimals = 0,
+		Callback = function(val)
+			trail_stack = math.clamp(math.floor(tonumber(val) or 2), 1, 4)
+			if skid_trail then
+				sync_trail()
+			end
+		end,
+	})
+end
+
+trail_sec:Button({
+	Name = "Refresh Trail",
+	Callback = function()
+		if skid_trail then
+			sync_trail()
+			duke:Notify("Feet Trail refreshed", 2)
+		else
+			duke:Notify("Enable Feet Trail first", 2)
+		end
+	end,
+})
+
+local ring_tgl = ring_sec:Toggle({
+	Name = "Enable Jump Circle",
+	Flag = "JumpCircleEnabled",
+	Default = false,
+	Callback = function(state)
+		delulu = state
+		if not delulu then
+			wipe_circles()
+		elseif fanum.Character then
+			hook_ring(fanum.Character)
+		end
+	end,
+})
+ring_tgl:AddColorpicker({
+	Title = "Jump Circle Color",
+	Flag = "JumpCircleColor",
+	Default = cooked,
+	Callback = function(col)
+		if typeof(col) == "Color3" then
+			cooked = col
+		end
+	end,
+})
+
+ring_sec:Dropdown({
+	Name = "Asset ID",
+	Flag = "JumpCircleAssetSelection",
+	Options = cap,
+	Default = mid,
+	Callback = function(val)
+		local key = type(val) == "table" and (val[1] or next(val)) or val
+		key = tostring(key or "")
+		if no_cap[key] then
+			mid = key
+			task.spawn(function()
+				resolve_ring(key)
+			end)
+		end
+	end,
+})
+
+if ring_sec.Slider then
+	ring_sec:Slider({
+		Name = "Circle Size",
+		Flag = "JumpCircleSize",
+		Min = 5,
+		Max = 22,
+		Default = ratio,
+		Decimals = 1,
+		Callback = function(val)
+			ratio = tonumber(val) or 11.5
+		end,
+	})
+	ring_sec:Slider({
+		Name = "Duration",
+		Flag = "JumpCircleDuration",
+		Min = 0.25,
+		Max = 1.6,
+		Default = aura_loss,
+		Decimals = 2,
+		Callback = function(val)
+			aura_loss = tonumber(val) or 0.65
+		end,
+	})
+	ring_sec:Slider({
+		Name = "Spin Speed",
+		Flag = "JumpCircleSpin",
+		Min = 0,
+		Max = 540,
+		Default = slap,
+		Decimals = 0,
+		Callback = function(val)
+			slap = tonumber(val) or 210
+		end,
+	})
+end
+
+ring_sec:Button({
+	Name = "Test Jump Circle",
+	Callback = function()
+		local char = fanum.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			local prev = delulu
+			delulu = true
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { char }
+			local ray = workspace:Raycast(hrp.Position, Vector3.new(0, -10, 0), params)
+			local pos = ray and ray.Position or (hrp.Position - Vector3.new(0, 2.8, 0))
+			local normal = ray and ray.Normal or Vector3.new(0, 1, 0)
+			pop_ring(pos, normal)
+			delulu = prev
+		end
+	end,
+})
+
+local sub_env = world_tab:SubTab({ Name = "Environment" })
+local light_l = sub_env:Section({ Name = "Lighting & Time", Side = "Left" })
+local sky_l = sub_env:Section({ Name = "Skybox", Side = "Left" })
+local fog_l = sub_env:Section({ Name = "World Fog", Side = "Left" })
+local atmos_r = sub_env:Section({ Name = "Atmosphere", Side = "Right" })
+local cam_r = sub_env:Section({ Name = "Camera & Display", Side = "Right" })
+local weather_l = sub_env:Section({ Name = "Weather", Side = "Left" })
+
+if light_l.Slider then
+	light_l:Slider({
+		Name = "Clock Time",
+		Flag = "WorldClockTime",
+		Min = 0,
+		Max = 24,
+		Default = ohio.ClockTime,
+		Decimals = 1,
+		Callback = function(val)
+			ohio.ClockTime = tonumber(val) or ohio.ClockTime
+		end,
+	})
+end
+
+local amb_tgl = light_l:Toggle({
+	Name = "Ambient Color",
+	Flag = "WorldAmbientEnabled",
+	Default = false,
+	Callback = function(state)
+		if state and typeof(kai.WorldAmbientColor) == "Color3" then
+			ohio.Ambient = kai.WorldAmbientColor
+		end
+	end,
+})
+amb_tgl:AddColorpicker({
+	Title = "Ambient Color",
+	Flag = "WorldAmbientColor",
+	Default = ohio.Ambient,
+	Callback = function(col)
+		if typeof(col) == "Color3" then
+			ohio.Ambient = col
+		end
+	end,
+})
+
+local out_tgl = light_l:Toggle({
+	Name = "Outdoor Ambient",
+	Flag = "WorldOutdoorEnabled",
+	Default = false,
+	Callback = function(state)
+		if state and typeof(kai.WorldOutdoorColor) == "Color3" then
+			ohio.OutdoorAmbient = kai.WorldOutdoorColor
+		end
+	end,
+})
+out_tgl:AddColorpicker({
+	Title = "Outdoor Ambient Color",
+	Flag = "WorldOutdoorColor",
+	Default = ohio.OutdoorAmbient,
+	Callback = function(col)
+		if typeof(col) == "Color3" then
+			ohio.OutdoorAmbient = col
+		end
+	end,
+})
+
+local top_tgl = light_l:Toggle({
+	Name = "ColorShift Top",
+	Flag = "WorldShiftTopEnabled",
+	Default = false,
+	Callback = function(state)
+		if state and typeof(kai.WorldShiftTopColor) == "Color3" then
+			ohio.ColorShift_Top = kai.WorldShiftTopColor
+		end
+	end,
+})
+top_tgl:AddColorpicker({
+	Title = "ColorShift Top",
+	Flag = "WorldShiftTopColor",
+	Default = ohio.ColorShift_Top,
+	Callback = function(col)
+		if typeof(col) == "Color3" then
+			ohio.ColorShift_Top = col
+		end
+	end,
+})
+
+local bot_tgl = light_l:Toggle({
+	Name = "ColorShift Bottom",
+	Flag = "WorldShiftBotEnabled",
+	Default = false,
+	Callback = function(state)
+		if state and typeof(kai.WorldShiftBotColor) == "Color3" then
+			ohio.ColorShift_Bottom = kai.WorldShiftBotColor
+		end
+	end,
+})
+bot_tgl:AddColorpicker({
+	Title = "ColorShift Bottom",
+	Flag = "WorldShiftBotColor",
+	Default = ohio.ColorShift_Bottom,
+	Callback = function(col)
+		if typeof(col) == "Color3" then
+			ohio.ColorShift_Bottom = col
+		end
+	end,
+})
+
+sky_l:Toggle({
+	Name = "Enable Custom Skybox",
+	Flag = "WorldSkyboxEnabled",
+	Default = false,
+	Callback = function(state)
+		sky_on = state
+		sync_sky()
+	end,
+})
+sky_l:Dropdown({
+	Name = "Select Skybox",
+	Flag = "WorldSkyboxPreset",
+	Options = { "Minecraft", "Minecraft 2", "dark star", "snow", "realistic", "solid black", "blue" },
+	Default = "Minecraft",
+	Callback = function(val)
+		if type(val) == "string" then
+			sky_pick = val
+			sync_sky()
+		end
+	end,
+})
+
+local fog_tgl = fog_l:Toggle({
+	Name = "Enable Fog",
+	Flag = "WorldFogEnabled",
+	Default = false,
+	Callback = function(state)
+		if not state then
+			ohio.FogStart = 0
+			ohio.FogEnd = 100000
+		elseif fog_l.Slider then
+			ohio.FogStart = tonumber(kai.WorldFogStart) or 0
+			ohio.FogEnd = tonumber(kai.WorldFogEnd) or 1000
+		end
+	end,
+})
+fog_tgl:AddColorpicker({
+	Title = "Fog Color",
+	Flag = "WorldFogColor",
+	Default = ohio.FogColor,
+	Callback = function(col)
+		if typeof(col) == "Color3" then
+			ohio.FogColor = col
+		end
+	end,
+})
+
+if fog_l.Slider then
+	fog_l:Slider({
+		Name = "Fog Start",
+		Flag = "WorldFogStart",
+		Min = 0,
+		Max = 5000,
+		Default = 0,
+		Decimals = 0,
+		Callback = function(val)
+			if kai.WorldFogEnabled then
+				ohio.FogStart = tonumber(val) or 0
+			end
+		end,
+	})
+	fog_l:Slider({
+		Name = "Fog End",
+		Flag = "WorldFogEnd",
+		Min = 50,
+		Max = 10000,
+		Default = 1000,
+		Decimals = 0,
+		Callback = function(val)
+			if kai.WorldFogEnabled then
+				ohio.FogEnd = tonumber(val) or 1000
+			end
+		end,
+	})
+end
+
+-- ============ WEATHER UI ============
+local weather_tgl = weather_l:Toggle({
+	Name = "Enable Weather",
+	Flag = "WorldWeatherEnabled",
+	Default = false,
+	Callback = function(state)
+		weather_state.enabled = state
+		if state then
+			start_weather()
+		else
+			stop_weather()
+		end
+	end,
+})
+weather_tgl:AddColorpicker({
+	Title = "Weather Color",
+	Flag = "WorldWeatherColor",
+	Default = weather_state.color,
+	Callback = function(col)
+		if typeof(col) == "Color3" then
+			weather_state.color = col
+			apply_weather_params()
+		end
+	end,
+})
+
+weather_l:Dropdown({
+	Name = "Weather Type",
+	Flag = "WorldWeatherType",
+	Options = { "rain", "snow", "light rain" },
+	Default = weather_state.type,
+	Callback = function(val)
+		if type(val) == "string" and weather_types[val] then
+			weather_state.type = val
+			if weather_state.enabled then
+				start_weather()
+			end
+		end
+	end,
+})
+
+if weather_l.Slider then
+	weather_l:Slider({
+		Name = "Weather Amount",
+		Flag = "WorldWeatherAmount",
+		Min = 0.1,
+		Max = 3.0,
+		Default = weather_state.amount,
+		Decimals = 2,
+		Callback = function(val)
+			weather_state.amount = tonumber(val) or 1.0
+			apply_weather_params()
+		end,
+	})
+	weather_l:Slider({
+		Name = "Snow Size",
+		Flag = "WorldSnowSize",
+		Min = 0.2,
+		Max = 5.0,
+		Default = weather_state.snow_size,
+		Decimals = 2,
+		Callback = function(val)
+			weather_state.snow_size = tonumber(val) or 1.0
+			apply_weather_params()
+		end,
+	})
+	weather_l:Slider({
+		Name = "Weather Rate",
+		Flag = "WorldWeatherRate",
+		Min = 100,
+		Max = 5000,
+		Default = weather_state.rate,
+		Decimals = 0,
+		Callback = function(val)
+			weather_state.rate = tonumber(val) or 1000
+			apply_weather_params()
+		end,
+	})
+	weather_l:Slider({
+		Name = "Speed Timescale",
+		Flag = "WorldWeatherSpeed",
+		Min = 0.1,
+		Max = 5.0,
+		Default = weather_state.speed_scale,
+		Decimals = 2,
+		Callback = function(val)
+			weather_state.speed_scale = tonumber(val) or 0.45
+			apply_weather_params()
+		end,
+	})
+end
+
+local atmos_tgl = atmos_r:Toggle({
+	Name = "Enable Atmosphere",
+	Flag = "WorldAtmosEnabled",
+	Default = false,
+	Callback = function(state)
+		fog_on = state
+		sync_atmos()
+	end,
+})
+atmos_tgl:AddColorpicker({
+	Title = "Atmosphere Tint",
+	Flag = "WorldAtmosColor",
+	Default = fog_tint,
+	Callback = function(col)
+		if typeof(col) == "Color3" then
+			fog_tint = col
+			sync_atmos()
+		end
+	end,
+})
+
+local decay_tgl = atmos_r:Toggle({
+	Name = "Atmosphere Decay",
+	Flag = "WorldAtmosDecayEnabled",
+	Default = true,
+	Callback = function()
+		sync_atmos()
+	end,
+})
+decay_tgl:AddColorpicker({
+	Title = "Decay Color",
+	Flag = "WorldAtmosDecayColor",
+	Default = fog_decay,
+	Callback = function(col)
+		if typeof(col) == "Color3" then
+			fog_decay = col
+			sync_atmos()
+		end
+	end,
+})
+
+if atmos_r.Slider then
+	atmos_r:Slider({
+		Name = "Glare",
+		Flag = "WorldAtmosGlare",
+		Min = 0.1,
+		Max = 10,
+		Default = fog_glare,
+		Decimals = 1,
+		Callback = function(val)
+			fog_glare = tonumber(val) or fog_glare
+			sync_atmos()
+		end,
+	})
+	atmos_r:Slider({
+		Name = "Haze",
+		Flag = "WorldAtmosHaze",
+		Min = 0.1,
+		Max = 10,
+		Default = fog_haze,
+		Decimals = 1,
+		Callback = function(val)
+			fog_haze = tonumber(val) or fog_haze
+			sync_atmos()
+		end,
+	})
+	atmos_r:Slider({
+		Name = "Offset",
+		Flag = "WorldAtmosOffset",
+		Min = 0.01,
+		Max = 1,
+		Default = fog_off,
+		Decimals = 2,
+		Callback = function(val)
+			fog_off = tonumber(val) or fog_off
+			sync_atmos()
+		end,
+	})
+	atmos_r:Slider({
+		Name = "Density",
+		Flag = "WorldAtmosDensity",
+		Min = 0.01,
+		Max = 1,
+		Default = fog_dense,
+		Decimals = 2,
+		Callback = function(val)
+			fog_dense = tonumber(val) or fog_dense
+			sync_atmos()
+		end,
+	})
+end
+
+if cam_r.Slider then
+	cam_r:Slider({
+		Name = "Custom FOV",
+		Flag = "WorldCustomFOV",
+		Min = 70,
+		Max = 120,
+		Default = fov_drip,
+		Decimals = 0,
+		Callback = function(val)
+			fov_drip = tonumber(val) or 70
+			tax.FieldOfView = fov_drip
+		end,
+	})
+	cam_r:Slider({
+		Name = "World Blur",
+		Flag = "WorldBlurAmount",
+		Min = 0,
+		Max = 5,
+		Default = 0,
+		Decimals = 1,
+		Callback = function(val)
+			local blur_val = tonumber(val) or 0
+			local blur_obj = ohio:FindFirstChild("neuroWorldBlur")
+			if blur_val > 0 then
+				if not blur_obj then
+					blur_obj = Instance.new("BlurEffect")
+					blur_obj.Name = "neuroWorldBlur"
+					blur_obj.Parent = ohio
+				end
+				blur_obj.Size = blur_val * 8
+			elseif blur_obj then
+				blur_obj:Destroy()
+			end
+		end,
+	})
+end
+
+cam_r:Toggle({
+	Name = "Motion Blur",
+	Flag = "WorldMotionBlur",
+	Default = false,
+	Callback = function(state)
+		blur_on = state
+	end,
+})
+
+if cam_r.Slider then
+	cam_r:Slider({
+		Name = "Motion Blur Intensity",
+		Flag = "WorldMotionBlurIntensity",
+		Min = 0.5,
+		Max = 5.0,
+		Default = blur_pow,
+		Decimals = 1,
+		Callback = function(val)
+			blur_pow = tonumber(val) or 1.5
+		end,
+	})
+	cam_r:Slider({
+		Name = "FPS Cap",
+		Flag = "WorldFpsCap",
+		Min = 60,
+		Max = 999,
+		Default = 60,
+		Decimals = 0,
+		Callback = function(val)
+			if setfpscap then
+				pcall(setfpscap, tonumber(val) or 60)
+			end
+		end,
+	})
+end
+
+duke:SettingsTab(win, {
+	Name = "Settings",
+	Game = "uwu",
+	License = "rizz",
+	Credits = { "- xqmt", "- swiftly" },
+})
+
+task.spawn(function()
+	while task.wait(0.2) do
+		local changed = false
+		for i = 1, 3 do
+			local flag_val = kai["GradColor" .. i]
+			if typeof(flag_val) == "Color3" and flag_val ~= aura_drip[i] then
+				aura_drip[i] = flag_val
+				changed = true
+			end
+		end
+		if changed then
+			if clout then
+				sync_aura()
+			end
+			if skid_trail and trail_grad then
+				sync_trail()
+			end
+		end
+		local hat_flag = kai["ChinaHatColor"]
+		if typeof(hat_flag) == "Color3" and hat_flag ~= hat_rgb then
+			hat_rgb = hat_flag
+			if hat_obj then
+				hat_obj.Color3 = hat_rgb
+			end
+		end
+		local trail_flag = kai["TrailColor"]
+		if typeof(trail_flag) == "Color3" and trail_flag ~= trail_rgb then
+			trail_rgb = trail_flag
+			if skid_trail and not trail_grad then
+				sync_trail()
+			end
+		end
+		local ring_flag = kai["JumpCircleColor"]
+		if typeof(ring_flag) == "Color3" and ring_flag ~= cooked then
+			cooked = ring_flag
+		end
+		local weather_flag = kai["WorldWeatherColor"]
+		if typeof(weather_flag) == "Color3" and weather_flag ~= weather_state.color then
+			weather_state.color = weather_flag
+			apply_weather_params()
+		end
+	end
+end)
+
+duke:Notify("ninja pop", 3, edge.Accent)
