@@ -7,6 +7,7 @@ local gyatt = game:GetService("ContentProvider")
 local fanum = skibidi.LocalPlayer or skibidi.PlayerAdded:Wait()
 local tax = workspace.CurrentCamera
 local mewing = "https://raw.githubusercontent.com/xqmt/awesome-library/refs/heads/main/"
+
 local brainrot, grimace = pcall(function()
 	return loadstring(game:HttpGet(mewing .. "library.lua"))()
 end)
@@ -59,7 +60,6 @@ local uwu = {
 local owo = "6091341618"
 local amogus = uwu[owo]
 local imposter = "rbxassetid://" .. tostring(amogus)
-
 local cap = {
 	"87663017730692",
 	"100458800142420",
@@ -70,7 +70,6 @@ local no_cap = {
 	["100458800142420"] = 100458800142420,
 	["87552111584825"] = 87552111584825,
 }
-
 local delulu = false
 local cooked = Color3.fromRGB(140, 176, 255)
 local mid = "87663017730692"
@@ -256,7 +255,7 @@ local function paint_drip(inst, seq)
 	elseif inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") then
 		inst.Color = seq
 	end
-	for _, child in ipairs(inst:GetDescendants()) do
+	for _, child in ipairs(inst:GetChildren()) do
 		paint_drip(child, seq)
 	end
 end
@@ -786,6 +785,215 @@ local kor_mesh = "rbxassetid://101851696"
 local kor_tex = "rbxassetid://101851254"
 local edgy_grey = Color3.fromRGB(64, 64, 64)
 
+-- ============ HELD TOOL MATERIAL SYSTEM ============
+local tool_mat_state = {
+	enabled = false,
+	material_name = "ForceField",
+	color = Color3.fromRGB(160, 189, 255),
+	orig_parts = setmetatable({}, { __mode = "k" }),
+	orig_meshes = setmetatable({}, { __mode = "k" }),
+	orig_decals = setmetatable({}, { __mode = "k" }),
+	tracked_tools = setmetatable({}, { __mode = "k" }),
+	tool_conns = setmetatable({}, { __mode = "k" }),
+	last_sync = 0,
+}
+
+local tool_material_map = {
+	["ForceField"] = Enum.Material.ForceField,
+	["Neon"] = Enum.Material.Neon,
+}
+
+local tool_material_list = {
+	"ForceField",
+	"Neon",
+}
+
+local function collect_held_tools()
+	local tools = {}
+	local char = fanum.Character
+	if char then
+		for _, child in ipairs(char:GetChildren()) do
+			if child:IsA("Tool") then
+				table.insert(tools, child)
+			end
+		end
+		-- บางแมพใส่ viewmodel หรือโมเดลอาวุธแยกเป็น Model ใน Character / Camera
+		for _, name in ipairs({ "Viewmodel", "Arms", "WeaponModel", "EquippedWeapon" }) do
+			local model = char:FindFirstChild(name)
+			if model and model:IsA("Model") then
+				table.insert(tools, model)
+			end
+		end
+	end
+	if tax then
+		for _, child in ipairs(tax:GetChildren()) do
+			if child:IsA("Model") and (child.Name:lower():find("arm") or child.Name:lower():find("view") or child.Name:lower():find("gun") or child.Name:lower():find("tool")) then
+				table.insert(tools, child)
+			end
+		end
+	end
+	return tools
+end
+
+local function clear_tool_conns(container)
+	local conns = tool_mat_state.tool_conns[container]
+	if conns then
+		for _, c in ipairs(conns) do
+			pcall(function() c:Disconnect() end)
+		end
+		tool_mat_state.tool_conns[container] = nil
+	end
+end
+
+local function strip_and_apply_container(container, target_mat, target_col, force_reapply)
+	if not container or not container.Parent then return end
+	for _, desc in ipairs(container:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			local saved = tool_mat_state.orig_parts[desc]
+			if not saved then
+				saved = {
+					Material = desc.Material,
+					Color = desc.Color,
+					Transparency = desc.Transparency,
+					TextureID = desc:IsA("MeshPart") and desc.TextureID or nil,
+				}
+				tool_mat_state.orig_parts[desc] = saved
+			end
+			local needs_write = force_reapply
+				or desc.Material ~= target_mat
+				or desc.Color ~= target_col
+				or (desc:IsA("MeshPart") and desc.TextureID ~= "")
+			if needs_write then
+				pcall(function()
+					desc.Material = target_mat
+					desc.Color = target_col
+					if target_mat == Enum.Material.ForceField then
+						desc.Transparency = math.clamp(saved.Transparency or 0, 0.12, 0.75)
+					end
+					if desc:IsA("MeshPart") then
+						desc.TextureID = ""
+					end
+				end)
+			end
+		elseif desc:IsA("SpecialMesh") then
+			if not tool_mat_state.orig_meshes[desc] then
+				tool_mat_state.orig_meshes[desc] = {
+					TextureId = desc.TextureId,
+					VertexColor = desc.VertexColor,
+				}
+			end
+			if force_reapply or desc.TextureId ~= "" or desc.VertexColor ~= Vector3.new(1, 1, 1) then
+				pcall(function()
+					desc.TextureId = ""
+					desc.VertexColor = Vector3.new(1, 1, 1)
+				end)
+			end
+		elseif desc:IsA("Decal") or desc:IsA("Texture") then
+			if not tool_mat_state.orig_decals[desc] then
+				tool_mat_state.orig_decals[desc] = {
+					Transparency = desc.Transparency,
+					Texture = desc.Texture,
+				}
+			end
+			if force_reapply or desc.Transparency ~= 1 then
+				pcall(function()
+					desc.Transparency = 1
+				end)
+			end
+		elseif desc:IsA("PointLight") and desc.Name == "neuroToolBrightLight" then
+			pcall(function() desc:Destroy() end)
+		end
+	end
+end
+
+local function restore_container(container)
+	if not container then return end
+	clear_tool_conns(container)
+	for _, desc in ipairs(container:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			local saved = tool_mat_state.orig_parts[desc]
+			if saved then
+				pcall(function()
+					desc.Material = saved.Material
+					desc.Color = saved.Color
+					desc.Transparency = saved.Transparency
+					if desc:IsA("MeshPart") and saved.TextureID ~= nil then
+						desc.TextureID = saved.TextureID
+					end
+				end)
+			end
+		elseif desc:IsA("SpecialMesh") then
+			local saved = tool_mat_state.orig_meshes[desc]
+			if saved then
+				pcall(function()
+					desc.TextureId = saved.TextureId
+					desc.VertexColor = saved.VertexColor
+				end)
+			end
+		elseif desc:IsA("Decal") or desc:IsA("Texture") then
+			local saved = tool_mat_state.orig_decals[desc]
+			if saved then
+				pcall(function()
+					desc.Transparency = saved.Transparency
+					desc.Texture = saved.Texture
+				end)
+			end
+		elseif desc:IsA("PointLight") and desc.Name == "neuroToolBrightLight" then
+			pcall(function() desc:Destroy() end)
+		end
+	end
+end
+
+local function restore_all_tracked_tools()
+	for container in pairs(tool_mat_state.tracked_tools) do
+		if typeof(container) == "Instance" then
+			restore_container(container)
+		end
+		tool_mat_state.tracked_tools[container] = nil
+	end
+end
+
+local function attach_container_watcher(container)
+	if tool_mat_state.tool_conns[container] then return end
+	local conns = {}
+	table.insert(conns, container.DescendantAdded:Connect(function()
+		if not tool_mat_state.enabled then return end
+		task.defer(function()
+			local target_mat = tool_material_map[tool_mat_state.material_name] or Enum.Material.ForceField
+			strip_and_apply_container(container, target_mat, tool_mat_state.color, false)
+		end)
+	end))
+	tool_mat_state.tool_conns[container] = conns
+end
+
+local function apply_tool_material(force_reapply)
+	if not tool_mat_state.enabled then
+		restore_all_tracked_tools()
+		return
+	end
+
+	local target_mat = tool_material_map[tool_mat_state.material_name] or Enum.Material.ForceField
+	local target_col = tool_mat_state.color
+	local active_containers = collect_held_tools()
+	local active_set = {}
+
+	for _, container in ipairs(active_containers) do
+		active_set[container] = true
+		tool_mat_state.tracked_tools[container] = true
+		attach_container_watcher(container)
+		strip_and_apply_container(container, target_mat, target_col, force_reapply)
+	end
+
+	for container in pairs(tool_mat_state.tracked_tools) do
+		if not active_set[container] then
+			if typeof(container) == "Instance" and container.Parent then
+				restore_container(container)
+			end
+			tool_mat_state.tracked_tools[container] = nil
+		end
+	end
+end
+
 local function yeet_hat()
 	if hat_conn then
 		hat_conn:Disconnect()
@@ -886,7 +1094,10 @@ task.spawn(function()
 		if leg_gone and fanum.Character then
 			flex_leg()
 		end
-		task.wait(0.5)
+		if tool_mat_state.enabled then
+			apply_tool_material(false)
+		end
+		task.wait(0.35)
 	end
 end)
 
@@ -935,7 +1146,6 @@ local weather_state = {
 	type = "rain",
 	conn = nil,
 }
-
 local weather_types = {
 	["rain"] = {
 		Speed = NumberRange.new(60, 60),
@@ -1015,20 +1225,16 @@ local function apply_weather_params()
 	local particle = weather_state.particle
 	local data = weather_types[weather_state.type]
 	if not particle or not data then return end
-
 	local base_rate = tonumber(weather_state.rate) or data.Rate or 1000
 	particle.Rate = math.clamp(math.floor(base_rate * (tonumber(weather_state.amount) or 1)), 1, 15000)
-
 	if data.Speed then
 		local scale = tonumber(weather_state.speed_scale) or 1
 		particle.Speed = NumberRange.new(data.Speed.Min * scale, data.Speed.Max * scale)
 	end
-
 	if data.Size then
 		local size_mult = (weather_state.type == "snow") and (tonumber(weather_state.snow_size) or 1) or 1
 		particle.Size = scale_number_sequence(data.Size, size_mult)
 	end
-
 	particle.Color = ColorSequence.new(weather_state.color)
 end
 
@@ -1049,7 +1255,6 @@ end
 local function build_weather_particle()
 	local data = weather_types[weather_state.type]
 	if not data or not weather_state.part then return end
-
 	local particle = Instance.new("ParticleEmitter")
 	for prop, value in pairs(data) do
 		pcall(function()
@@ -1063,7 +1268,6 @@ end
 
 local function start_weather()
 	stop_weather()
-
 	local part = Instance.new("Part")
 	part.Size = Vector3.new(40, 40, 85)
 	part.CanCollide = false
@@ -1074,9 +1278,7 @@ local function start_weather()
 	part.Name = "\0"
 	part.Parent = workspace
 	weather_state.part = part
-
 	build_weather_particle()
-
 	weather_state.conn = sigma.RenderStepped:Connect(function()
 		local cam = workspace.CurrentCamera
 		if cam and weather_state.part and weather_state.part.Parent then
@@ -1176,6 +1378,21 @@ local function hook_char(char)
 	wipe_circles()
 	yeet_hat()
 	hook_ring(char)
+
+	char.ChildAdded:Connect(function(child)
+		if (child:IsA("Tool") or child:IsA("Model")) and tool_mat_state.enabled then
+			task.defer(function()
+				apply_tool_material(true)
+			end)
+		end
+	end)
+	char.ChildRemoved:Connect(function(child)
+		if child:IsA("Tool") or child:IsA("Model") then
+			restore_container(child)
+			tool_mat_state.tracked_tools[child] = nil
+		end
+	end)
+
 	local hum = char:WaitForChild("Humanoid", 5)
 	if hum then
 		hum.Died:Connect(function()
@@ -1197,6 +1414,9 @@ local function hook_char(char)
 	end
 	if leg_gone then
 		flex_leg()
+	end
+	if tool_mat_state.enabled then
+		apply_tool_material(true)
 	end
 end
 
@@ -1239,7 +1459,6 @@ aura_l:Toggle({
 		end
 	end,
 })
-
 aura_l:Dropdown({
 	Name = "Select Auras",
 	Flag = "AuraSelection",
@@ -1262,7 +1481,6 @@ aura_l:Dropdown({
 		end
 	end,
 })
-
 aura_l:Button({
 	Name = "Clear Selected",
 	Callback = function()
@@ -1307,7 +1525,6 @@ g1:AddColorpicker({
 		grad_edit(1, col)
 	end,
 })
-
 local g2 = grad_r:Toggle({
 	Name = "Color (Middle)",
 	Flag = "GradColor2Enable",
@@ -1326,7 +1543,6 @@ g2:AddColorpicker({
 		grad_edit(2, col)
 	end,
 })
-
 local g3 = grad_r:Toggle({
 	Name = "Color (End)",
 	Flag = "GradColor3Enable",
@@ -1345,7 +1561,6 @@ g3:AddColorpicker({
 		grad_edit(3, col)
 	end,
 })
-
 grad_r:Button({
 	Name = "Rainbow Gradient Preset",
 	Callback = function()
@@ -1375,6 +1590,7 @@ grad_r:Button({
 
 local sub_char = vis_tab:SubTab({ Name = "Character" })
 local char_l = sub_char:Section({ Name = "Character Visuals", Side = "Left" })
+local tool_r = sub_char:Section({ Name = "Tool Material", Side = "Right" })
 
 local hat_tgl = char_l:Toggle({
 	Name = "China Hat",
@@ -1402,7 +1618,6 @@ hat_tgl:AddColorpicker({
 		end
 	end,
 })
-
 char_l:Toggle({
 	Name = "Korblox",
 	Flag = "KorbloxEnabled",
@@ -1414,7 +1629,6 @@ char_l:Toggle({
 		end
 	end,
 })
-
 char_l:Toggle({
 	Name = "Headless",
 	Flag = "HeadlessEnabled",
@@ -1424,6 +1638,54 @@ char_l:Toggle({
 		if not skull_gone then
 			unskull()
 		end
+	end,
+})
+
+local tool_tgl = tool_r:Toggle({
+	Name = "Held Tool Material",
+	Flag = "ToolMaterialEnabled",
+	Default = false,
+	Callback = function(state)
+		tool_mat_state.enabled = state
+		if state then
+			apply_tool_material(true)
+		else
+			restore_all_tracked_tools()
+		end
+	end,
+})
+tool_tgl:AddColorpicker({
+	Title = "Tool Color",
+	Flag = "ToolMaterialColor",
+	Default = tool_mat_state.color,
+	Callback = function(col)
+		if typeof(col) == "Color3" then
+			tool_mat_state.color = col
+			if tool_mat_state.enabled then
+				apply_tool_material(true)
+			end
+		end
+	end,
+})
+tool_r:Dropdown({
+	Name = "Material",
+	Flag = "ToolMaterialType",
+	Options = tool_material_list,
+	Default = tool_mat_state.material_name,
+	Callback = function(val)
+		if type(val) == "string" and tool_material_map[val] then
+			tool_mat_state.material_name = val
+			if tool_mat_state.enabled then
+				apply_tool_material(true)
+			end
+		end
+	end,
+})
+tool_r:Button({
+	Name = "Restore Tool",
+	Callback = function()
+		restore_all_tracked_tools()
+		duke:Notify("Restored held tool material", 2)
 	end,
 })
 
@@ -1457,7 +1719,6 @@ trail_tgl:AddColorpicker({
 		end
 	end,
 })
-
 trail_sec:Dropdown({
 	Name = "Asset ID",
 	Flag = "TrailAssetSelection",
@@ -1477,7 +1738,6 @@ trail_sec:Dropdown({
 		end
 	end,
 })
-
 trail_sec:Toggle({
 	Name = "Use Aura Gradient",
 	Flag = "TrailUseGradient",
@@ -1489,7 +1749,6 @@ trail_sec:Toggle({
 		end
 	end,
 })
-
 if trail_sec.Slider then
 	trail_sec:Slider({
 		Name = "Trail Lifetime",
@@ -1534,7 +1793,6 @@ if trail_sec.Slider then
 		end,
 	})
 end
-
 trail_sec:Button({
 	Name = "Refresh Trail",
 	Callback = function()
@@ -1570,7 +1828,6 @@ ring_tgl:AddColorpicker({
 		end
 	end,
 })
-
 ring_sec:Dropdown({
 	Name = "Asset ID",
 	Flag = "JumpCircleAssetSelection",
@@ -1587,7 +1844,6 @@ ring_sec:Dropdown({
 		end
 	end,
 })
-
 if ring_sec.Slider then
 	ring_sec:Slider({
 		Name = "Circle Size",
@@ -1623,7 +1879,6 @@ if ring_sec.Slider then
 		end,
 	})
 end
-
 ring_sec:Button({
 	Name = "Test Jump Circle",
 	Callback = function()
@@ -1665,7 +1920,6 @@ if light_l.Slider then
 		end,
 	})
 end
-
 local amb_tgl = light_l:Toggle({
 	Name = "Ambient Color",
 	Flag = "WorldAmbientEnabled",
@@ -1686,7 +1940,6 @@ amb_tgl:AddColorpicker({
 		end
 	end,
 })
-
 local out_tgl = light_l:Toggle({
 	Name = "Outdoor Ambient",
 	Flag = "WorldOutdoorEnabled",
@@ -1707,7 +1960,6 @@ out_tgl:AddColorpicker({
 		end
 	end,
 })
-
 local top_tgl = light_l:Toggle({
 	Name = "ColorShift Top",
 	Flag = "WorldShiftTopEnabled",
@@ -1728,7 +1980,6 @@ top_tgl:AddColorpicker({
 		end
 	end,
 })
-
 local bot_tgl = light_l:Toggle({
 	Name = "ColorShift Bottom",
 	Flag = "WorldShiftBotEnabled",
@@ -1749,7 +2000,6 @@ bot_tgl:AddColorpicker({
 		end
 	end,
 })
-
 sky_l:Toggle({
 	Name = "Enable Custom Skybox",
 	Flag = "WorldSkyboxEnabled",
@@ -1771,7 +2021,6 @@ sky_l:Dropdown({
 		end
 	end,
 })
-
 local fog_tgl = fog_l:Toggle({
 	Name = "Enable Fog",
 	Flag = "WorldFogEnabled",
@@ -1796,7 +2045,6 @@ fog_tgl:AddColorpicker({
 		end
 	end,
 })
-
 if fog_l.Slider then
 	fog_l:Slider({
 		Name = "Fog Start",
@@ -1851,7 +2099,6 @@ weather_tgl:AddColorpicker({
 		end
 	end,
 })
-
 weather_l:Dropdown({
 	Name = "Weather Type",
 	Flag = "WorldWeatherType",
@@ -1866,7 +2113,6 @@ weather_l:Dropdown({
 		end
 	end,
 })
-
 if weather_l.Slider then
 	weather_l:Slider({
 		Name = "Weather Amount",
@@ -1938,7 +2184,6 @@ atmos_tgl:AddColorpicker({
 		end
 	end,
 })
-
 local decay_tgl = atmos_r:Toggle({
 	Name = "Atmosphere Decay",
 	Flag = "WorldAtmosDecayEnabled",
@@ -1958,7 +2203,6 @@ decay_tgl:AddColorpicker({
 		end
 	end,
 })
-
 if atmos_r.Slider then
 	atmos_r:Slider({
 		Name = "Glare",
@@ -2046,7 +2290,6 @@ if cam_r.Slider then
 		end,
 	})
 end
-
 cam_r:Toggle({
 	Name = "Motion Blur",
 	Flag = "WorldMotionBlur",
@@ -2055,7 +2298,6 @@ cam_r:Toggle({
 		blur_on = state
 	end,
 })
-
 if cam_r.Slider then
 	cam_r:Slider({
 		Name = "Motion Blur Intensity",
@@ -2113,6 +2355,13 @@ task.spawn(function()
 			hat_rgb = hat_flag
 			if hat_obj then
 				hat_obj.Color3 = hat_rgb
+			end
+		end
+		local tool_flag = kai["ToolMaterialColor"]
+		if typeof(tool_flag) == "Color3" and tool_flag ~= tool_mat_state.color then
+			tool_mat_state.color = tool_flag
+			if tool_mat_state.enabled then
+				apply_tool_material(true)
 			end
 		end
 		local trail_flag = kai["TrailColor"]
