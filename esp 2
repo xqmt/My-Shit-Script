@@ -27,6 +27,9 @@ local FindFirstChild, GetChildren, GetDescendants, WaitForChild, FindFirstChildW
 local BAR_LERP_ALPHA = 0.65
 local BAR_LERP_UP_ALPHA = 0.22
 local BAR_LERP_DOWN_ALPHA = 0.14
+local ARMOR_MAX_VALUE = 200
+
+local Utility -- forward declare for ArmorBar callbacks
 
 getgenv().ESP = {
 	Settings = {
@@ -89,14 +92,15 @@ getgenv().ESP = {
 				},
 				ArmorBar = {
 					Enabled = true,
+					HideIfNoArmor = true,
 					MovingGradient = false,
 					Position = "Bottom",
 					Color = { Color3_fromRGB(52, 131, 235), Color3_fromRGB(52, 131, 235), Color3_fromRGB(52, 131, 235) },
 					Type = function(Player, CharacterObjects)
-						if not IsA(Player, "Player") then return end
-						local Humanoid = CharacterObjects.Humanoid
-						if not Humanoid or Humanoid.MaxHealth <= 0 then return end
-						return Humanoid.Health / Humanoid.MaxHealth
+						if not IsA(Player, "Player") then return 0 end
+						local armor, maxArmor = Utility.GetArmor(CharacterObjects)
+						if maxArmor <= 0 then return 0 end
+						return math_clamp(armor / maxArmor, 0, 1)
 					end,
 					Text = {
 						Enabled = true,
@@ -106,10 +110,10 @@ getgenv().ESP = {
 						Color = Color3_fromRGB(255, 255, 255),
 						Transparency = 0,
 						Type = function(Player, CharacterObjects)
-							if not IsA(Player, "Player") then return end
-							local Humanoid = CharacterObjects.Humanoid
-							if not Humanoid then return end
-							return Humanoid.Health, Humanoid.Health ~= Humanoid.MaxHealth
+							if not IsA(Player, "Player") then return 0, false end
+							local armor, maxArmor = Utility.GetArmor(CharacterObjects)
+							local pct = maxArmor > 0 and math_clamp((armor / maxArmor) * 100, 0, 100) or 0
+							return pct, armor > 0
 						end,
 					},
 				},
@@ -237,8 +241,22 @@ do
 	end
 end
 
-local Utility = {}
+Utility = {}
 do
+	function Utility.GetArmor(CharacterObjects)
+		local character = CharacterObjects and CharacterObjects.Character
+		if not character then return 0, ARMOR_MAX_VALUE end
+		local ok, armor = pcall(function()
+			local bodyEffects = character:FindFirstChild("BodyEffects")
+			if not bodyEffects then return 0 end
+			local armorVal = bodyEffects:FindFirstChild("Armor")
+			if not armorVal then return 0 end
+			local val = tonumber(armorVal.Value) or 0
+			return math_clamp(val, 0, ARMOR_MAX_VALUE)
+		end)
+		return ok and armor or 0, ARMOR_MAX_VALUE
+	end
+
 	function Utility.AddConnection(Signal, Function)
 		local Connection = Signal:Connect(function(...)
 			local Args = { ... }
@@ -710,11 +728,14 @@ do
 
 			local ActiveFont = (getgenv().Fonts and getgenv().Fonts.Loaded and getgenv().Fonts.Loaded[cfg.Font]) or Font_new(Enum.Font.SourceSans)
 			local ActiveFontSize = GetEffectiveFontSize(cfg)
+			local currentArmor = IsPlayer and Utility.GetArmor(CharacterObjects) or 0
 
 			for BarName, BarInfo in cfg.Bars do
 				local Bar, BarOutline, BarGradient = Objects[BarName], Objects[BarName .. "Outline"], Objects[BarName .. "Gradient"]
 				local NewParent = Objects[BarInfo.Position .. "BarHolder"]
-				if BarInfo.Enabled and IsPlayer then
+				local hideArmor = (BarName == "ArmorBar") and BarInfo.HideIfNoArmor and (currentArmor <= 0)
+
+				if BarInfo.Enabled and IsPlayer and not hideArmor then
 					local TargetValue = math_clamp(BarInfo.Type(Target, CharacterObjects) or 0, 0, 1)
 					local BarValue = Utility.LerpBar(BarSmoothed[BarName], TargetValue, Elapsed, BAR_LERP_UP_ALPHA, BAR_LERP_DOWN_ALPHA)
 					BarSmoothed[BarName] = BarValue
@@ -753,7 +774,7 @@ do
 				end
 
 				local BarText = Objects[BarName .. "Text"]
-				if BarInfo.Text.Enabled and IsPlayer then
+				if BarInfo.Text.Enabled and IsPlayer and not hideArmor then
 					local TextValue, TextVisible = BarInfo.Text.Type(Target, CharacterObjects)
 					BarText.FontFace = ActiveFont
 					BarText.TextSize = ActiveFontSize
@@ -968,7 +989,7 @@ local P = ESP.Settings.Players
 local BB = P.BoundingBox
 
 -- General & Box
-local GeneralBox = Tabs.Visuals:AddLeftGroupbox("General & Box")
+local GeneralBox = Tabs.Visuals:AddLeftGroupbox("general")
 
 GeneralBox:AddToggle("ESPEnabled", {
 	Text = "Enabled",
@@ -1072,8 +1093,8 @@ GeneralBox:AddToggle("BoxFill", {
 	Callback = function(c, t) BB.Fill.Color[2] = c; BB.Fill.Transparency[2] = t or 0.5 end,
 })
 
--- Bars & Chams
-local BarsBox = Tabs.Visuals:AddLeftGroupbox("Bars & Chams")
+-- Bars
+local BarsBox = Tabs.Visuals:AddLeftGroupbox("bar")
 
 BarsBox:AddToggle("HealthBar", {
 	Text = "Health Bar",
@@ -1116,6 +1137,12 @@ BarsBox:AddToggle("ArmorBar", {
 	:AddColorPicker("ArmorColor2", { Default = P.Bars.ArmorBar.Color[2], Callback = function(c) P.Bars.ArmorBar.Color[2] = c end })
 	:AddColorPicker("ArmorColor3", { Default = P.Bars.ArmorBar.Color[3], Callback = function(c) P.Bars.ArmorBar.Color[3] = c end })
 
+BarsBox:AddToggle("ArmorBarHideIfNoArmor", {
+	Text = "Hide If No Armor",
+	Default = P.Bars.ArmorBar.HideIfNoArmor,
+	Callback = function(v) P.Bars.ArmorBar.HideIfNoArmor = v end,
+})
+
 BarsBox:AddToggle("ArmorBarMovingGradient", {
 	Text = "Moving Gradient",
 	Default = P.Bars.ArmorBar.MovingGradient,
@@ -1134,31 +1161,8 @@ BarsBox:AddToggle("ArmorBarText", {
 	Callback = function(v) P.Bars.ArmorBar.Text.Enabled = v end,
 })
 
-BarsBox:AddDivider()
-
-BarsBox:AddToggle("ChamsEnabled", {
-	Text = "Chams",
-	Default = P.Chams.Enabled,
-	Callback = function(v) P.Chams.Enabled = v end,
-}):AddColorPicker("ChamsFill", {
-	Default = P.Chams.Fill[1],
-	Transparency = P.Chams.Fill[2],
-	Callback = function(c, t) P.Chams.Fill[1] = c; P.Chams.Fill[2] = t or 0.5 end,
-}):AddColorPicker("ChamsOutline", {
-	Default = P.Chams.Outline[1],
-	Transparency = P.Chams.Outline[2],
-	Callback = function(c, t) P.Chams.Outline[1] = c; P.Chams.Outline[2] = t or 0.5 end,
-})
-
-BarsBox:AddDropdown("ChamsDepth", {
-	Text = "Chams DepthMode",
-	Values = { "AlwaysOnTop", "Occluded" },
-	Default = "AlwaysOnTop",
-	Callback = function(v) P.Chams.DepthMode = Enum.HighlightDepthMode[v] end,
-})
-
 -- Text & Flags
-local TextBox = Tabs.Visuals:AddRightGroupbox("Text & Flags")
+local TextBox = Tabs.Visuals:AddRightGroupbox("display")
 
 TextBox:AddDropdown("ESPFont", {
 	Text = "Font",
@@ -1260,6 +1264,30 @@ TextBox:AddToggle("FlagsESP", {
 	Default = P.Flags.Color,
 	Transparency = P.Flags.Transparency,
 	Callback = function(c, t) P.Flags.Color = c; P.Flags.Transparency = t or 0 end,
+})
+
+-- cham
+local ChamBox = Tabs.Visuals:AddRightGroupbox("cham")
+
+ChamBox:AddToggle("ChamsEnabled", {
+	Text = "Chams",
+	Default = P.Chams.Enabled,
+	Callback = function(v) P.Chams.Enabled = v end,
+}):AddColorPicker("ChamsFill", {
+	Default = P.Chams.Fill[1],
+	Transparency = P.Chams.Fill[2],
+	Callback = function(c, t) P.Chams.Fill[1] = c; P.Chams.Fill[2] = t or 0.5 end,
+}):AddColorPicker("ChamsOutline", {
+	Default = P.Chams.Outline[1],
+	Transparency = P.Chams.Outline[2],
+	Callback = function(c, t) P.Chams.Outline[1] = c; P.Chams.Outline[2] = t or 0.5 end,
+})
+
+ChamBox:AddDropdown("ChamsDepth", {
+	Text = "Chams DepthMode",
+	Values = { "AlwaysOnTop", "Occluded" },
+	Default = "AlwaysOnTop",
+	Callback = function(v) P.Chams.DepthMode = Enum.HighlightDepthMode[v] end,
 })
 
 -- UI Settings
