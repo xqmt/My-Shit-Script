@@ -1,0 +1,1886 @@
+--!nocheck
+if getgenv().ESP and getgenv().ESP.Unload then
+	pcall(function() getgenv().ESP.Unload() end)
+end
+if not LPH_OBFUSCATED then LPH_NO_VIRTUALIZE = function(Func) return Func end end
+
+local cloneref = cloneref or function(obj) return obj end
+local game = game
+local GetService = game.GetService
+local function Service(name)
+	return cloneref(GetService(game, name))
+end
+
+local Players = Service("Players")
+local RunService = Service("RunService")
+local Lighting = Service("Lighting")
+local ContentProvider = Service("ContentProvider")
+local HttpService = Service("HttpService")
+local Workspace = Service("Workspace")
+
+local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local Camera = Workspace.CurrentCamera or Workspace:FindFirstChildWhichIsA("Camera")
+
+-- =========================================================
+-- ARGON UI LOADER
+-- =========================================================
+local argonRepo = "https://raw.githubusercontent.com/IodineProject/Argon-UI/main/"
+
+local function argonFetch(path)
+	local localPath = "Argon/" .. path
+	if type(isfile) == "function" and type(readfile) == "function" then
+		local okLocal, content = pcall(function()
+			if isfile(localPath) then
+				return readfile(localPath)
+			end
+		end)
+		if okLocal and type(content) == "string" and #content > 0 then
+			return content
+		end
+	end
+
+	local okHttp, res = pcall(function()
+		return game:HttpGet(argonRepo .. path)
+	end)
+	if (not okHttp or type(res) ~= "string" or #res == 0) and type(request) == "function" then
+		local okReq, resp = pcall(function()
+			return request({ Url = argonRepo .. path, Method = "GET" })
+		end)
+		if okReq and type(resp) == "table" and type(resp.Body) == "string" and #resp.Body > 0 then
+			okHttp, res = true, resp.Body
+		end
+	end
+
+	if not okHttp or type(res) ~= "string" or #res == 0 then
+		error("[Argon] Fetch failed: " .. path .. " | " .. tostring(res))
+	end
+	return res
+end
+
+local function argonLoadModule(path, name)
+	local src = argonFetch(path)
+	local fn, compileErr = loadstring(src)
+	if not fn then
+		error("[Argon] Compile error in " .. name .. ": " .. tostring(compileErr))
+	end
+	local ok, mod = pcall(fn)
+	if not ok then
+		error("[Argon] Runtime error in " .. name .. ": " .. tostring(mod))
+	end
+	return mod
+end
+
+local okLib, Library = pcall(argonLoadModule, "Library.lua", "Library")
+if not okLib or type(Library) ~= "table" then
+	warn("[neuro.net] Failed to load Argon Library:", Library)
+	return
+end
+
+local okTheme, ThemeManager = pcall(argonLoadModule, "addons/ThemeManager.lua", "ThemeManager")
+local okSave, SaveManager = pcall(argonLoadModule, "addons/SaveManager.lua", "SaveManager")
+
+local Options = Library.Options or {}
+local Toggles = Library.Toggles or {}
+
+-- =========================================================
+-- SHARED CLEANUP REGISTRY
+-- =========================================================
+local ScriptConnections = {}
+local function TrackConn(conn)
+	if conn then table.insert(ScriptConnections, conn) end
+	return conn
+end
+
+-- =========================================================
+-- VISUALS STATE & HELPERS
+-- =========================================================
+local goon = {
+	["starlight"] = 134645216613107,
+	["Heart"] = 107538567420590,
+	["heavenly"] = 139300897520961,
+	["angel"] = 97658130917593,
+	["wind"] = 80694081850877,
+	["flow"] = 119913533725648,
+	["star"] = 73754563740680,
+	["Fire"] = 88798731377035,
+	["aura_822"] = 82221168442288,
+	["aura_988"] = 98817877173339,
+	["aura_1300"] = 130089345934581,
+	["aura_925"] = 92507151886979,
+	["aura_75177"] = 75177102426533,
+}
+local sussy = {
+	"starlight", "Heart", "heavenly",
+	"angel", "wind", "flow",
+	"star", "Fire", "aura_822", "aura_988",
+	"aura_1300", "aura_925", "aura_75177"
+}
+local baka = { "6091341618", "109392249558610", "6091329339" }
+local uwu = {
+	["6091341618"] = 6091341618,
+	["109392249558610"] = 109392249558610,
+	["6091329339"] = 6091329339,
+}
+local owo = "6091341618"
+local amogus = uwu[owo]
+local imposter = "rbxassetid://" .. tostring(amogus)
+
+local cap = { "87663017730692", "100458800142420", "87552111584825" }
+local no_cap = {
+	["87663017730692"] = 87663017730692,
+	["100458800142420"] = 100458800142420,
+	["87552111584825"] = 87552111584825,
+}
+
+local delulu = false
+local cooked = Color3.fromRGB(140, 176, 255)
+local mid = "87663017730692"
+local ratio = 11.5
+local aura_loss = 0.65
+local slap = 210
+local yeet = {}
+local vibe = {}
+local cope = 0
+local seethe = {}
+
+local r6_map = {
+	["Torso"] = { "UpperTorso", "LowerTorso" },
+	["Left Arm"] = { "LeftUpperArm", "LeftLowerArm", "LeftHand" },
+	["Right Arm"] = { "RightUpperArm", "RightLowerArm", "RightHand" },
+	["Left Leg"] = { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" },
+	["Right Leg"] = { "RightUpperLeg", "RightLowerLeg", "RightFoot" },
+	["Head"] = { "Head" },
+	["HumanoidRootPart"] = { "HumanoidRootPart" },
+}
+local r15_map = {
+	["UpperTorso"] = { "Torso" },
+	["LowerTorso"] = { "Torso" },
+	["LeftUpperArm"] = { "Left Arm" },
+	["LeftLowerArm"] = { "Left Arm" },
+	["LeftHand"] = { "Left Arm" },
+	["RightUpperArm"] = { "Right Arm" },
+	["RightLowerArm"] = { "Right Arm" },
+	["RightHand"] = { "Right Arm" },
+	["LeftUpperLeg"] = { "Left Leg" },
+	["LeftLowerLeg"] = { "Left Leg" },
+	["LeftFoot"] = { "Left Leg" },
+	["RightUpperLeg"] = { "Right Leg" },
+	["RightLowerLeg"] = { "Right Leg" },
+	["RightFoot"] = { "Right Leg" },
+	["Head"] = { "Head" },
+	["HumanoidRootPart"] = { "HumanoidRootPart" },
+}
+
+local function bonk(char)
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.RigType == Enum.HumanoidRigType.R6 then
+		return "R6"
+	elseif hum and hum.RigType == Enum.HumanoidRigType.R15 then
+		return "R15"
+	end
+	return char:FindFirstChild("UpperTorso") and "R15" or "R6"
+end
+
+local function yoink(char, part_name)
+	local direct = char:FindFirstChild(part_name)
+	if direct and direct:IsA("BasePart") then
+		return { direct }
+	end
+	local rig = bonk(char)
+	local map = (rig == "R15") and r6_map[part_name] or r15_map[part_name]
+	local out = {}
+	if map then
+		for _, mapped_name in ipairs(map) do
+			local p = char:FindFirstChild(mapped_name)
+			if p and p:IsA("BasePart") then
+				table.insert(out, p)
+			end
+		end
+	end
+	return out
+end
+
+local function bruh(char)
+	local parts = {}
+	for _, name in ipairs({ "Torso", "UpperTorso", "LowerTorso" }) do
+		local p = char:FindFirstChild(name)
+		if p and p:IsA("BasePart") then
+			table.insert(parts, p)
+		end
+	end
+	if #parts == 0 then
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if hrp then table.insert(parts, hrp) end
+	end
+	return parts
+end
+
+local zesty = {}
+local function sniff(key, id)
+	if zesty[key] then return zesty[key] end
+	local num_id = tonumber(id)
+	if not num_id or num_id <= 0 then return nil end
+	local ok, res = pcall(function()
+		return game:GetObjects("rbxassetid://" .. tostring(num_id))
+	end)
+	if ok and type(res) == "table" and #res > 0 then
+		local folder = Instance.new("Folder")
+		folder.Name = key
+		for _, item in ipairs(res) do
+			if typeof(item) == "Instance" then
+				item.Parent = folder
+			end
+		end
+		if #folder:GetChildren() > 0 then
+			zesty[key] = folder
+			return folder
+		end
+		folder:Destroy()
+	end
+	return nil
+end
+
+local drip = {}
+task.spawn(function()
+	for name, id in pairs(goon) do
+		local holder = sniff("aura_" .. name, id)
+		if holder then drip[name] = holder end
+	end
+end)
+
+local clout = false
+local aura_drip = {
+	Color3.fromRGB(140, 176, 255),
+	Color3.fromRGB(185, 130, 255),
+	Color3.fromRGB(255, 135, 205),
+}
+local aura_flex = { true, true, true }
+local aura_pick = {}
+local aura_spit = {}
+
+local function flex_check()
+	local active = {}
+	for i = 1, 3 do
+		if aura_flex[i] and typeof(aura_drip[i]) == "Color3" then
+			table.insert(active, aura_drip[i])
+		end
+	end
+	return (#active == 0) and { Color3.new(1, 1, 1) } or active
+end
+
+local function drip_seq()
+	local cols = flex_check()
+	if #cols == 1 then
+		return ColorSequence.new(cols[1])
+	elseif #cols == 2 then
+		return ColorSequence.new({
+			ColorSequenceKeypoint.new(0, cols[1]),
+			ColorSequenceKeypoint.new(1, cols[2]),
+		})
+	end
+	return ColorSequence.new({
+		ColorSequenceKeypoint.new(0, cols[1]),
+		ColorSequenceKeypoint.new(0.5, cols[2]),
+		ColorSequenceKeypoint.new(1, cols[3]),
+	})
+end
+
+local function wipe_spit()
+	for i = #aura_spit, 1, -1 do
+		local obj = aura_spit[i]
+		if obj and obj.Parent then pcall(function() obj:Destroy() end) end
+		table.remove(aura_spit, i)
+	end
+end
+
+local function is_bulb(inst)
+	return inst:IsA("PointLight") or inst:IsA("SurfaceLight") or inst:IsA("SpotLight")
+end
+
+local function paint_drip(inst, seq)
+	if is_bulb(inst) then return end
+	if inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") then
+		inst.Color = seq
+	end
+	for _, child in ipairs(inst:GetChildren()) do
+		paint_drip(child, seq)
+	end
+end
+
+local function is_vfx(inst)
+	return inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") or inst:IsA("Attachment")
+end
+
+local function swap_att(root_clone, att_map)
+	for _, desc in ipairs(root_clone:GetDescendants()) do
+		if desc:IsA("Beam") or desc:IsA("Trail") then
+			if desc.Attachment0 and att_map[desc.Attachment0] then desc.Attachment0 = att_map[desc.Attachment0] end
+			if desc.Attachment1 and att_map[desc.Attachment1] then desc.Attachment1 = att_map[desc.Attachment1] end
+		end
+	end
+end
+
+local function map_att(src_root, cln_root)
+	local att_map, src_atts, cln_atts = {}, {}, {}
+	for _, d in ipairs(src_root:GetDescendants()) do if d:IsA("Attachment") then table.insert(src_atts, d) end end
+	for _, d in ipairs(cln_root:GetDescendants()) do if d:IsA("Attachment") then table.insert(cln_atts, d) end end
+	for i = 1, math.min(#src_atts, #cln_atts) do att_map[src_atts[i]] = cln_atts[i] end
+	return att_map
+end
+
+local function slap_one(src_inst, target_part, extra_map)
+	if not target_part or not src_inst or is_bulb(src_inst) then return end
+	local cloned = src_inst:Clone()
+	for _, desc in ipairs(cloned:GetDescendants()) do
+		if is_bulb(desc) then desc:Destroy() end
+	end
+	local att_map = map_att(src_inst, cloned)
+	if extra_map then
+		for k, v in pairs(extra_map) do att_map[k] = v end
+	end
+	swap_att(cloned, att_map)
+	if cloned:IsA("BasePart") then
+		cloned.Anchored = false
+		cloned.CanCollide = false
+		cloned.Massless = true
+		cloned.CFrame = target_part.CFrame
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = target_part
+		weld.Part1 = cloned
+		weld.Parent = cloned
+		table.insert(aura_spit, weld)
+	end
+	cloned.Name = "\0\0"
+	cloned.Parent = target_part
+	table.insert(aura_spit, cloned)
+end
+
+local function slap_aura(char, hrp, torso_parts, template_folder)
+	local root_clone = template_folder:Clone()
+	for _, desc in ipairs(root_clone:GetDescendants()) do
+		if is_bulb(desc) then desc:Destroy() end
+	end
+	paint_drip(root_clone, drip_seq())
+	local global_map = {}
+	local function reg_atts(src_parent, cln_parent)
+		if src_parent:IsA("Attachment") and cln_parent:IsA("Attachment") then
+			global_map[src_parent] = cln_parent
+		end
+		local src_c, cln_c = src_parent:GetChildren(), cln_parent:GetChildren()
+		for i = 1, math.min(#src_c, #cln_c) do reg_atts(src_c[i], cln_c[i]) end
+	end
+	reg_atts(template_folder, root_clone)
+	for _, child in ipairs(root_clone:GetChildren()) do
+		if is_bulb(child) then continue end
+		local mapped = yoink(char, child.Name)
+		if #mapped > 0 then
+			for _, target_part in ipairs(mapped) do
+				for _, sub in ipairs(child:GetChildren()) do slap_one(sub, target_part, global_map) end
+				if child:IsA("BasePart") then slap_one(child, target_part, global_map) end
+			end
+		elseif child:IsA("Folder") or child:IsA("Model") or child:IsA("Accessory") or child:IsA("Tool") then
+			local handled = false
+			for _, sub in ipairs(child:GetChildren()) do
+				local sub_targets = yoink(char, sub.Name)
+				if #sub_targets > 0 then
+					handled = true
+					for _, t_part in ipairs(sub_targets) do
+						for _, eff in ipairs(sub:GetChildren()) do slap_one(eff, t_part, global_map) end
+					end
+				end
+			end
+			if not handled then
+				local has_eff = false
+				for _, desc in ipairs(child:GetDescendants()) do
+					if is_vfx(desc) or desc:IsA("BasePart") then
+						has_eff = true
+						slap_one(desc, hrp, global_map)
+						if desc:IsA("ParticleEmitter") then
+							for _, t_part in ipairs(torso_parts) do slap_one(desc, t_part, global_map) end
+						end
+					end
+				end
+				if not has_eff then slap_one(child, hrp, global_map) end
+			end
+		elseif is_vfx(child) or child:IsA("BasePart") then
+			slap_one(child, hrp, global_map)
+			if child:IsA("ParticleEmitter") then
+				for _, t_part in ipairs(torso_parts) do slap_one(child, t_part, global_map) end
+			end
+		end
+	end
+	root_clone:Destroy()
+end
+
+local function sync_aura()
+	wipe_spit()
+	if not clout then return end
+	local char = LocalPlayer.Character
+	if not char then return end
+	local hrp = char:FindFirstChild("HumanoidRootPart") or char:WaitForChild("HumanoidRootPart", 5)
+	if not hrp then return end
+	local torso_parts = bruh(char)
+	for aura_name, is_sel in pairs(aura_pick) do
+		if is_sel and drip[aura_name] then
+			slap_aura(char, hrp, torso_parts, drip[aura_name])
+		end
+	end
+end
+
+-- Trail
+local skid_trail, trail_grad = false, true
+local trail_rgb = Color3.fromRGB(0, 255, 220)
+local trail_life, trail_fat, trail_glow, trail_stack = 0.65, 1.65, 1.0, 2
+local trail_objs, trail_cache = {}, {}
+
+local function load_trail(key)
+	local id = uwu[key]
+	if not id then return nil end
+	if trail_cache[key] then return trail_cache[key] end
+	local holder = sniff("trail_" .. tostring(key), id)
+	if holder then trail_cache[key] = holder end
+	return holder
+end
+
+task.spawn(function()
+	for _, key in ipairs(baka) do load_trail(key) end
+end)
+
+local function grab_trail()
+	local holder = load_trail(owo)
+	if holder then
+		for _, desc in ipairs(holder:GetDescendants()) do
+			if desc:IsA("Trail") then return desc end
+		end
+	end
+	return nil
+end
+
+local function wipe_trail()
+	for i = #trail_objs, 1, -1 do
+		local obj = trail_objs[i]
+		if obj and obj.Parent then pcall(function() obj:Destroy() end) end
+		table.remove(trail_objs, i)
+	end
+end
+
+local function trail_colors()
+	return trail_grad and drip_seq() or ColorSequence.new(trail_rgb)
+end
+
+local function trail_widths()
+	local w = math.max(0.1, tonumber(trail_fat) or 1.65)
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, w * 1.15),
+		NumberSequenceKeypoint.new(0.55, w * 0.85),
+		NumberSequenceKeypoint.new(1, 0.08),
+	})
+end
+
+local function trail_fade()
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.65, 0.12),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+end
+
+local function foot_parts(char)
+	local out, seen = {}, {}
+	for _, part_name in ipairs({ "Left Leg", "Right Leg" }) do
+		for _, p in ipairs(yoink(char, part_name)) do
+			if not seen[p] then seen[p] = true; table.insert(out, p) end
+		end
+	end
+	return out
+end
+
+local function spawn_trail_seg(part, pos_a, pos_b, c_seq, w_seq, t_seq, life, glow, idx)
+	if not part or not part:IsA("BasePart") then return end
+	local att0 = Instance.new("Attachment"); att0.Name = "NeonTrailAtt0_" .. idx; att0.Position = pos_a; att0.Parent = part
+	local att1 = Instance.new("Attachment"); att1.Name = "NeonTrailAtt1_" .. idx; att1.Position = pos_b; att1.Parent = part
+	local tpl = grab_trail()
+	local trail = tpl and tpl:Clone() or Instance.new("Trail")
+	trail.Name = "NeonHvHTrail_" .. idx
+	trail.Attachment0 = att0; trail.Attachment1 = att1
+	trail.Texture = imposter; trail.TextureMode = Enum.TextureMode.Stretch
+	trail.Color = c_seq; trail.WidthScale = w_seq; trail.Transparency = t_seq
+	trail.Lifetime = math.max(0.1, tonumber(life) or 0.65)
+	trail.MinLength = 0.01; trail.FaceCamera = true
+	trail.LightEmission = math.clamp(tonumber(glow) or 1, 0, 1); trail.LightInfluence = 0
+	trail.Parent = part
+	table.insert(trail_objs, att0); table.insert(trail_objs, att1); table.insert(trail_objs, trail)
+end
+
+local function sync_trail()
+	wipe_trail()
+	if not skid_trail then return end
+	local char = LocalPlayer.Character
+	if not char then return end
+	amogus = uwu[owo] or 6091341618
+	imposter = "rbxassetid://" .. tostring(amogus)
+	local c_seq, w_seq, t_seq = trail_colors(), trail_widths(), trail_fade()
+	for _, part in ipairs(foot_parts(char)) do
+		local y_off = -((part.Size.Y * 0.5) - 0.05)
+		for layer = 1, trail_stack do
+			local z_spread = 0.35 + (layer - 1) * 0.18
+			local y_layer = y_off + (layer - 1) * 0.12
+			spawn_trail_seg(part, Vector3.new(0, y_layer, -z_spread), Vector3.new(0, y_layer, z_spread), c_seq, w_seq, t_seq, trail_life, trail_glow, layer)
+		end
+	end
+end
+
+-- Jump Circle
+local function wipe_circles()
+	for i = #yeet, 1, -1 do
+		local entry = yeet[i]
+		if entry then
+			if entry.conn then entry.conn:Disconnect() end
+			if entry.plate and entry.plate.Parent then pcall(function() entry.plate:Destroy() end) end
+		end
+		table.remove(yeet, i)
+	end
+end
+
+local function wipe_hooks()
+	for i = #vibe, 1, -1 do
+		if vibe[i] then vibe[i]:Disconnect() end
+		table.remove(vibe, i)
+	end
+end
+
+local function resolve_ring(key)
+	local clean = tostring(key or "")
+	local id = no_cap[clean] or tonumber(clean) or 87663017730692
+	local raw_uri = "rbxassetid://" .. tostring(id)
+	if seethe[id] ~= nil then return seethe[id] end
+	pcall(function() ContentProvider:PreloadAsync({ raw_uri }) end)
+	local holder = sniff("jump_" .. tostring(id), id)
+	if holder then
+		for _, desc in ipairs(holder:GetDescendants()) do
+			if desc:IsA("Decal") and desc.Texture ~= "" then seethe[id] = desc.Texture; return desc.Texture end
+			if desc:IsA("ImageLabel") and desc.Image ~= "" then seethe[id] = desc.Image; return desc.Image end
+			if desc:IsA("ParticleEmitter") and desc.Texture ~= "" then seethe[id] = desc.Texture; return desc.Texture end
+		end
+	end
+	seethe[id] = raw_uri
+	return raw_uri
+end
+
+local function pop_ring(pos, normal_vec)
+	if not delulu then return end
+	local now = os.clock()
+	if now - cope < 0.08 then return end
+	cope = now
+	local normal = (typeof(normal_vec) == "Vector3" and normal_vec.Magnitude > 0.01) and normal_vec.Unit or Vector3.new(0, 1, 0)
+	local max_studs = math.max(3, tonumber(ratio) or 11.5)
+	local start_studs = math.max(1.2, max_studs * 0.16)
+	local plate = Instance.new("Part")
+	plate.Name = "neuroJumpCirclePlate"; plate.Anchored = true; plate.CanCollide = false; plate.CanQuery = false; plate.CanTouch = false; plate.CastShadow = false
+	plate.Transparency = 1; plate.Material = Enum.Material.SmoothPlastic; plate.Size = Vector3.new(start_studs, 0.05, start_studs)
+	local right_vec = math.abs(normal:Dot(Vector3.new(1, 0, 0))) > 0.95 and Vector3.new(0, 0, 1) or Vector3.new(1, 0, 0)
+	local tangent_z = normal:Cross(right_vec).Unit
+	local tangent_x = tangent_z:Cross(normal).Unit
+	plate.CFrame = CFrame.fromMatrix(pos + normal * 0.08, tangent_x, normal, -tangent_z)
+	plate.Parent = Workspace
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "neuroJumpCircleSurfaceGui"; gui.Face = Enum.NormalId.Top; gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 64; gui.LightInfluence = 0; gui.Brightness = 2.5; gui.Parent = plate
+	local main_ring = Instance.new("ImageLabel")
+	main_ring.AnchorPoint = Vector2.new(0.5, 0.5); main_ring.Position = UDim2.fromScale(0.5, 0.5); main_ring.Size = UDim2.fromScale(0.98, 0.98)
+	main_ring.BackgroundTransparency = 1; main_ring.Image = resolve_ring(mid); main_ring.ImageColor3 = cooked; main_ring.ImageTransparency = 1
+	main_ring.ScaleType = Enum.ScaleType.Fit; main_ring.Parent = gui
+	local dur = math.max(0.25, tonumber(aura_loss) or 0.65)
+	local t0 = os.clock()
+	local entry = { plate = plate, conn = nil }
+	table.insert(yeet, entry)
+	local conn
+	conn = RunService.RenderStepped:Connect(function(dt)
+		local t = math.clamp((os.clock() - t0) / dur, 0, 1)
+		local ease_out = 1 - ((1 - t) ^ 2.4)
+		plate.Size = Vector3.new(start_studs + (max_studs - start_studs) * ease_out, 0.05, start_studs + (max_studs - start_studs) * ease_out)
+		main_ring.Rotation = (main_ring.Rotation + slap * dt) % 360
+		local alpha = (t < 0.16) and (1 - (t / 0.16) ^ 2 * (3 - 2 * (t / 0.16))) or (((t - 0.16) / 0.84) ^ 1.65)
+		main_ring.ImageTransparency = math.clamp(alpha, 0, 1)
+		if t >= 1 then
+			if conn then conn:Disconnect() end
+			if plate and plate.Parent then plate:Destroy() end
+			local idx = table.find(yeet, entry)
+			if idx then table.remove(yeet, idx) end
+		end
+	end)
+	entry.conn = conn
+end
+
+local function hook_ring(char)
+	wipe_hooks()
+	if not char then return end
+	local hum = char:WaitForChild("Humanoid", 5)
+	if not hum then return end
+	local function floor_info()
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if not hrp then return nil, nil end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { char }
+		local ray = Workspace:Raycast(hrp.Position, Vector3.new(0, -10, 0), params)
+		return ray and ray.Position or (hrp.Position - Vector3.new(0, 2.8, 0)), ray and ray.Normal or Vector3.new(0, 1, 0)
+	end
+	table.insert(vibe, hum.Jumping:Connect(function(active)
+		if active and delulu then local p, n = floor_info(); if p then pop_ring(p, n) end end
+	end))
+	table.insert(vibe, hum.StateChanged:Connect(function(_, new_state)
+		if new_state == Enum.HumanoidStateType.Jumping and delulu then local p, n = floor_info(); if p then pop_ring(p, n) end end
+	end))
+end
+
+-- Character & Held Tool Material
+local hat_drip, leg_gone, skull_gone = false, false, false
+local hat_obj, hat_conn = nil, nil
+local hat_rgb = Color3.fromRGB(255, 105, 180)
+local kor_mesh, kor_tex = "rbxassetid://101851696", "rbxassetid://101851254"
+local edgy_grey = Color3.fromRGB(64, 64, 64)
+
+local tool_mat_state = {
+	enabled = false,
+	material_name = "ForceField",
+	color = Color3.fromRGB(160, 189, 255),
+	orig_parts = setmetatable({}, { __mode = "k" }),
+	orig_meshes = setmetatable({}, { __mode = "k" }),
+	orig_decals = setmetatable({}, { __mode = "k" }),
+	tracked_tools = setmetatable({}, { __mode = "k" }),
+	tool_conns = setmetatable({}, { __mode = "k" }),
+}
+local tool_material_map = { ["ForceField"] = Enum.Material.ForceField, ["Neon"] = Enum.Material.Neon }
+local tool_material_list = { "ForceField", "Neon" }
+
+local function collect_held_tools()
+	local tools = {}
+	local char = LocalPlayer.Character
+	if char then
+		for _, child in ipairs(char:GetChildren()) do
+			if child:IsA("Tool") then table.insert(tools, child) end
+		end
+		for _, name in ipairs({ "Viewmodel", "Arms", "WeaponModel", "EquippedWeapon" }) do
+			local model = char:FindFirstChild(name)
+			if model and model:IsA("Model") then table.insert(tools, model) end
+		end
+	end
+	if Camera then
+		for _, child in ipairs(Camera:GetChildren()) do
+			if child:IsA("Model") and (child.Name:lower():find("arm") or child.Name:lower():find("view") or child.Name:lower():find("gun") or child.Name:lower():find("tool")) then
+				table.insert(tools, child)
+			end
+		end
+	end
+	return tools
+end
+
+local function clear_tool_conns(container)
+	local conns = tool_mat_state.tool_conns[container]
+	if conns then
+		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+		tool_mat_state.tool_conns[container] = nil
+	end
+end
+
+local function strip_and_apply_container(container, target_mat, target_col, force_reapply)
+	if not container or not container.Parent then return end
+	for _, desc in ipairs(container:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			local saved = tool_mat_state.orig_parts[desc]
+			if not saved then
+				saved = { Material = desc.Material, Color = desc.Color, Transparency = desc.Transparency, TextureID = desc:IsA("MeshPart") and desc.TextureID or nil }
+				tool_mat_state.orig_parts[desc] = saved
+			end
+			if force_reapply or desc.Material ~= target_mat or desc.Color ~= target_col or (desc:IsA("MeshPart") and desc.TextureID ~= "") then
+				pcall(function()
+					desc.Material = target_mat
+					desc.Color = target_col
+					if target_mat == Enum.Material.ForceField then desc.Transparency = math.clamp(saved.Transparency or 0, 0.12, 0.75) end
+					if desc:IsA("MeshPart") then desc.TextureID = "" end
+				end)
+			end
+		elseif desc:IsA("SpecialMesh") then
+			if not tool_mat_state.orig_meshes[desc] then tool_mat_state.orig_meshes[desc] = { TextureId = desc.TextureId, VertexColor = desc.VertexColor } end
+			pcall(function() desc.TextureId = ""; desc.VertexColor = Vector3.new(1, 1, 1) end)
+		elseif desc:IsA("Decal") or desc:IsA("Texture") then
+			if not tool_mat_state.orig_decals[desc] then tool_mat_state.orig_decals[desc] = { Transparency = desc.Transparency, Texture = desc.Texture } end
+			pcall(function() desc.Transparency = 1 end)
+		end
+	end
+end
+
+local function restore_container(container)
+	if not container then return end
+	clear_tool_conns(container)
+	for _, desc in ipairs(container:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			local saved = tool_mat_state.orig_parts[desc]
+			if saved then pcall(function() desc.Material = saved.Material; desc.Color = saved.Color; desc.Transparency = saved.Transparency; if desc:IsA("MeshPart") and saved.TextureID ~= nil then desc.TextureID = saved.TextureID end end) end
+		elseif desc:IsA("SpecialMesh") then
+			local saved = tool_mat_state.orig_meshes[desc]
+			if saved then pcall(function() desc.TextureId = saved.TextureId; desc.VertexColor = saved.VertexColor end) end
+		elseif desc:IsA("Decal") or desc:IsA("Texture") then
+			local saved = tool_mat_state.orig_decals[desc]
+			if saved then pcall(function() desc.Transparency = saved.Transparency; desc.Texture = saved.Texture end) end
+		end
+	end
+end
+
+local function restore_all_tracked_tools()
+	for container in pairs(tool_mat_state.tracked_tools) do
+		if typeof(container) == "Instance" then restore_container(container) end
+		tool_mat_state.tracked_tools[container] = nil
+	end
+end
+
+local function attach_container_watcher(container)
+	if tool_mat_state.tool_conns[container] then return end
+	tool_mat_state.tool_conns[container] = {
+		container.DescendantAdded:Connect(function()
+			if not tool_mat_state.enabled then return end
+			task.defer(function()
+				strip_and_apply_container(container, tool_material_map[tool_mat_state.material_name] or Enum.Material.ForceField, tool_mat_state.color, false)
+			end)
+		end)
+	}
+end
+
+local function apply_tool_material(force_reapply)
+	if not tool_mat_state.enabled then restore_all_tracked_tools(); return end
+	local target_mat = tool_material_map[tool_mat_state.material_name] or Enum.Material.ForceField
+	local active_containers = collect_held_tools()
+	local active_set = {}
+	for _, container in ipairs(active_containers) do
+		active_set[container] = true
+		tool_mat_state.tracked_tools[container] = true
+		attach_container_watcher(container)
+		strip_and_apply_container(container, target_mat, tool_mat_state.color, force_reapply)
+	end
+	for container in pairs(tool_mat_state.tracked_tools) do
+		if not active_set[container] then
+			if typeof(container) == "Instance" and container.Parent then restore_container(container) end
+			tool_mat_state.tracked_tools[container] = nil
+		end
+	end
+end
+
+local function yeet_hat()
+	if hat_conn then hat_conn:Disconnect(); hat_conn = nil end
+	local char = LocalPlayer.Character
+	local head = char and char:FindFirstChild("Head")
+	local existing = head and head:FindFirstChild("ChinaHatAdornment")
+	if existing then existing:Destroy() end
+	hat_obj = nil
+end
+
+local function pop_hat()
+	yeet_hat()
+	if not hat_drip then return end
+	local char = LocalPlayer.Character
+	local head = char and (char:FindFirstChild("Head") or char:WaitForChild("Head", 5))
+	if not head then return end
+	local hat = Instance.new("ConeHandleAdornment")
+	hat.Name = "ChinaHatAdornment"; hat.Adornee = head; hat.Parent = head
+	hat.Height = 0.8; hat.Radius = 1.8; hat.CFrame = CFrame.new(0, 0.5, 0) * CFrame.Angles(math.rad(90), 0, 0)
+	hat.Color3 = hat_rgb; hat.Transparency = 0.1; hat.AlwaysOnTop = true
+	hat_obj = hat
+	hat_conn = RunService.RenderStepped:Connect(function()
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if not hat or not hat.Parent or not hum or hum.Health <= 0 then yeet_hat() end
+	end)
+end
+
+local function flex_leg()
+	if not leg_gone then return end
+	local char = LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum then return end
+	if hum.RigType == Enum.HumanoidRigType.R15 then
+		local rf, rl, ru = char:FindFirstChild("RightFoot"), char:FindFirstChild("RightLowerLeg"), char:FindFirstChild("RightUpperLeg")
+		if ru and rl and rf then
+			rf.Transparency = 1; rl.Transparency = 1
+			ru.MeshId = "http://www.roblox.com/asset/?id=902942096"; ru.TextureID = "http://www.roblox.com/asset/?id=902843398"
+			ru.Color = Color3.new(1, 1, 1); ru.Transparency = 0
+		end
+	else
+		local right_leg = char:FindFirstChild("Right Leg")
+		if right_leg then
+			for _, v in ipairs(char:GetChildren()) do
+				if v:IsA("CharacterMesh") and v.BodyPart == Enum.BodyPart.RightLeg then v:Destroy() end
+			end
+			local mesh = right_leg:FindFirstChildOfClass("SpecialMesh") or Instance.new("SpecialMesh", right_leg)
+			right_leg.Color = edgy_grey; right_leg.Transparency = 0
+			mesh.MeshType = Enum.MeshType.FileMesh; mesh.MeshId = kor_mesh; mesh.TextureId = kor_tex; mesh.Scale = Vector3.new(1, 1, 1)
+		end
+	end
+end
+
+local function unskull()
+	local head = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Head")
+	if head then head.LocalTransparencyModifier = 0 end
+end
+
+local visualLoopRunning = true
+task.spawn(function()
+	while visualLoopRunning do
+		if leg_gone and LocalPlayer.Character then flex_leg() end
+		if tool_mat_state.enabled then apply_tool_material(false) end
+		task.wait(0.35)
+	end
+end)
+
+TrackConn(RunService.RenderStepped:Connect(function()
+	if skull_gone and LocalPlayer.Character then
+		local head = LocalPlayer.Character:FindFirstChild("Head")
+		if head then head.LocalTransparencyModifier = 1 end
+	end
+end))
+
+-- World / Sky / Fog / Weather
+local sky_on, sky_pick = false, "Minecraft"
+local sky_ids = {
+	["Minecraft"] = "rbxassetid://96736589365838",
+	["Minecraft 2"] = "rbxassetid://117301665698887",
+	["dark star"] = "rbxassetid://4951222008",
+	["snow"] = "rbxassetid://4604073339",
+	["realistic"] = "rbxassetid://8464073887",
+	["solid black"] = "rbxassetid://12300321824",
+	["blue"] = "rbxassetid://90988519",
+}
+local fog_on = false
+local fog_tint, fog_decay = Color3.fromRGB(178, 200, 255), Color3.fromRGB(255, 178, 120)
+local fog_glare, fog_haze, fog_off, fog_dense = 0.4, 1.2, 0.25, 0.35
+local fov_drip = (Camera and Camera.FieldOfView) or 70
+local blur_on, blur_pow = false, 1.5
+local last_look = Camera and Camera.CFrame.LookVector or Vector3.new(0, 0, -1)
+
+local weather_state = {
+	enabled = false, part = nil, particle = nil,
+	color = Color3.fromRGB(255, 255, 255), rate = 1000, amount = 1.0,
+	snow_size = 1.0, speed_scale = 0.45, type = "rain", conn = nil,
+}
+local weather_types = {
+	["rain"] = { Speed = NumberRange.new(60, 60), LockedToPart = true, Rate = 600, Texture = "rbxassetid://1822883048", EmissionDirection = Enum.NormalId.Bottom, Lifetime = NumberRange.new(0.8, 0.8), LightEmission = 0.05, LightInfluence = 0.9, Orientation = Enum.ParticleOrientation.FacingCameraWorldUp, Size = NumberSequence.new(10) },
+	["snow"] = { Texture = "http://www.roblox.com/asset/?id=99851851", SpreadAngle = Vector2.new(50, 50), Speed = NumberRange.new(30, 30), LightEmission = 0.5, Rate = 1000, EmissionDirection = Enum.NormalId.Bottom, Size = NumberSequence.new(0.35) },
+	["light rain"] = { LockedToPart = true, Rate = 500, Squash = NumberSequence.new(3), LightInfluence = 0.3, Texture = "rbxasset://textures/particles/sparkles_main.dds", Speed = NumberRange.new(30, 50), Lifetime = NumberRange.new(9, 9), LightEmission = 0.5, Brightness = 2, EmissionDirection = Enum.NormalId.Bottom, Orientation = Enum.ParticleOrientation.FacingCameraWorldUp, Size = NumberSequence.new(0.2) },
+}
+
+local function scale_number_sequence(seq, mult)
+	local keypoints = {}
+	for _, kp in ipairs(seq.Keypoints) do
+		table.insert(keypoints, NumberSequenceKeypoint.new(kp.Time, math.max(0.01, kp.Value * mult), kp.Envelope * mult))
+	end
+	return NumberSequence.new(keypoints)
+end
+
+local function apply_weather_params()
+	local particle, data = weather_state.particle, weather_types[weather_state.type]
+	if not particle or not data then return end
+	particle.Rate = math.clamp(math.floor((tonumber(weather_state.rate) or data.Rate or 1000) * (tonumber(weather_state.amount) or 1)), 1, 15000)
+	if data.Speed then
+		local scale = tonumber(weather_state.speed_scale) or 1
+		particle.Speed = NumberRange.new(data.Speed.Min * scale, data.Speed.Max * scale)
+	end
+	if data.Size then
+		local mult = (weather_state.type == "snow") and (tonumber(weather_state.snow_size) or 1) or 1
+		particle.Size = scale_number_sequence(data.Size, mult)
+	end
+	particle.Color = ColorSequence.new(weather_state.color)
+end
+
+local function stop_weather()
+	if weather_state.conn then weather_state.conn:Disconnect(); weather_state.conn = nil end
+	if weather_state.part then pcall(function() weather_state.part:Destroy() end); weather_state.part = nil end
+	weather_state.particle = nil
+end
+
+local function start_weather()
+	stop_weather()
+	local data = weather_types[weather_state.type]
+	if not data then return end
+	local part = Instance.new("Part")
+	part.Size = Vector3.new(40, 40, 85); part.CanCollide = false; part.Massless = true; part.CastShadow = false; part.Transparency = 1; part.Anchored = true; part.Name = "\0"; part.Parent = Workspace
+	local particle = Instance.new("ParticleEmitter")
+	for prop, value in pairs(data) do pcall(function() particle[prop] = value end) end
+	particle.Parent = part
+	weather_state.part, weather_state.particle = part, particle
+	apply_weather_params()
+	weather_state.conn = RunService.RenderStepped:Connect(function()
+		local cam = Workspace.CurrentCamera
+		if cam and part.Parent then part.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, 20, 0)) end
+	end)
+end
+
+local function sync_sky()
+	for _, obj in ipairs(Lighting:GetChildren()) do
+		if obj:IsA("Sky") and (obj.Name == "neuroSky" or obj.Name == "hooksenseSky" or obj.Name == "Sky") then obj:Destroy() end
+	end
+	if sky_on and sky_ids[sky_pick] then
+		local asset_id = sky_ids[sky_pick]
+		local ok, result = pcall(function() return game:GetObjects(asset_id)[1] end)
+		local new_sky = (ok and result and result:IsA("Sky")) and result:Clone() or Instance.new("Sky")
+		new_sky.Name = "neuroSky"
+		if not (ok and result and result:IsA("Sky")) then
+			new_sky.SkyboxBk = asset_id; new_sky.SkyboxDn = asset_id; new_sky.SkyboxFt = asset_id
+			new_sky.SkyboxLf = asset_id; new_sky.SkyboxRt = asset_id; new_sky.SkyboxUp = asset_id
+		end
+		new_sky.Parent = Lighting
+	end
+end
+
+local function sync_atmos()
+	local atmos = Lighting:FindFirstChildOfClass("Atmosphere")
+	if fog_on then
+		if not atmos then atmos = Instance.new("Atmosphere"); atmos.Name = "neuroAtmosphere"; atmos.Parent = Lighting end
+		atmos.Color = fog_tint; atmos.Decay = fog_decay; atmos.Glare = fog_glare; atmos.Haze = fog_haze; atmos.Offset = fog_off; atmos.Density = fog_dense
+		if not Lighting:FindFirstChildOfClass("Sky") then
+			local default_sky = Instance.new("Sky"); default_sky.Name = "neuroDefaultSky"; default_sky.Parent = Lighting
+		end
+	else
+		if atmos then atmos:Destroy() end
+		if not sky_on then
+			local default_sky = Lighting:FindFirstChild("neuroDefaultSky")
+			if default_sky then default_sky:Destroy() end
+		end
+	end
+end
+
+if Camera then
+	TrackConn(Camera:GetPropertyChangedSignal("FieldOfView"):Connect(function()
+		if Camera.FieldOfView ~= fov_drip then Camera.FieldOfView = fov_drip end
+	end))
+end
+
+TrackConn(RunService.RenderStepped:Connect(function()
+	local cam = Workspace.CurrentCamera
+	if not cam then return end
+	local blur_obj = Lighting:FindFirstChild("neuroMotionBlur")
+	if blur_on then
+		if not blur_obj then blur_obj = Instance.new("BlurEffect"); blur_obj.Name = "neuroMotionBlur"; blur_obj.Parent = Lighting end
+		local cur_look = cam.CFrame.LookVector
+		local diff = math.acos(math.clamp(cur_look:Dot(last_look), -1, 1))
+		blur_obj.Size = blur_obj.Size + (math.clamp(diff * 45 * blur_pow, 0, 56) - blur_obj.Size) * 0.25
+		last_look = cur_look
+	elseif blur_obj then
+		blur_obj:Destroy()
+	end
+end))
+
+local function hook_char(char)
+	wipe_spit(); wipe_trail(); wipe_circles(); yeet_hat(); hook_ring(char)
+	char.ChildAdded:Connect(function(child)
+		if (child:IsA("Tool") or child:IsA("Model")) and tool_mat_state.enabled then
+			task.defer(function() apply_tool_material(true) end)
+		end
+	end)
+	char.ChildRemoved:Connect(function(child)
+		if child:IsA("Tool") or child:IsA("Model") then
+			restore_container(child); tool_mat_state.tracked_tools[child] = nil
+		end
+	end)
+	local hum = char:WaitForChild("Humanoid", 5)
+	if hum then
+		hum.Died:Connect(function() wipe_spit(); wipe_trail(); wipe_circles(); yeet_hat() end)
+	end
+	task.wait(0.5)
+	if clout then sync_aura() end
+	if skid_trail then sync_trail() end
+	if hat_drip then pop_hat() end
+	if leg_gone then flex_leg() end
+	if tool_mat_state.enabled then apply_tool_material(true) end
+end
+
+TrackConn(LocalPlayer.CharacterAdded:Connect(hook_char))
+if LocalPlayer.Character then task.spawn(hook_char, LocalPlayer.Character) end
+
+-- =========================================================
+-- ESP ENGINE (SYNCED WITH esp 2.txt)
+-- =========================================================
+local Instance_new = Instance.new
+local Color3_fromRGB = Color3.fromRGB
+local table_clear, table_insert, table_unpack, table_concat = table.clear, table.insert, table.unpack, table.concat
+local string_lower, string_upper, string_format, string_match = string.lower, string.upper, string.format, string.match
+local os_clock = os.clock
+local Vector2_new, Vector3_new = Vector2.new, Vector3.new
+local UDim2_new, UDim2_fromOffset, UDim_new = UDim2.new, UDim2.fromOffset, UDim.new
+local math_clamp, math_floor, math_huge, math_min, math_max = math.clamp, math.floor, math.huge, math.min, math.max
+local Rect_new, Font_new, ColorSequence_new, ColorSequenceKeypoint_new, NumberSequence_new, NumberSequenceKeypoint_new = Rect.new, Font.new, ColorSequence.new, ColorSequenceKeypoint.new, NumberSequence.new, NumberSequenceKeypoint.new
+local FindFirstChild, FindFirstChildWhichIsA, WaitForChild, IsA = game.FindFirstChild, game.FindFirstChildWhichIsA, game.WaitForChild, game.IsA
+
+local BAR_LERP_UP_ALPHA = 0.22
+local BAR_LERP_DOWN_ALPHA = 0.14
+local ARMOR_MAX_VALUE = 200
+local Utility
+
+getgenv().ESP = {
+	Settings = {
+		Players = {
+			Enabled = false,
+			LocalPlayer = false,
+			TeamCheck = false,
+			Font = "Tahoma",
+			FontSize = 12,
+			FontType = "lowercase",
+			MaxDistance = math_huge,
+			RefreshRate = 60,
+			BoundingBox = {
+				Enabled = true, DynamicBox = true, IncludeAccessories = false, Type = "2D", Rotation = 90,
+				Color = { Color3_fromRGB(216, 126, 157), Color3_fromRGB(216, 126, 157) },
+				Transparency = { 0, 0 },
+				Glow = { Enabled = false, Rotation = 90, Color = { Color3_fromRGB(216, 126, 157), Color3_fromRGB(216, 126, 157) }, Transparency = { 0.75, 0.75 } },
+				Fill = { Enabled = true, Rotation = 90, Color = { Color3_fromRGB(216, 126, 157), Color3_fromRGB(216, 126, 157) }, Transparency = { 1, 0.5 } },
+			},
+			Bars = {
+				HealthBar = {
+					Enabled = true, MovingGradient = false, Position = "Left",
+					Color = { Color3_fromRGB(131, 245, 78), Color3_fromRGB(255, 255, 0), Color3_fromRGB(252, 71, 77) },
+					Type = function(Player, CharacterObjects)
+						if not IsA(Player, "Player") then return end
+						local Humanoid = CharacterObjects.Humanoid
+						if not Humanoid or Humanoid.MaxHealth <= 0 then return end
+						return Humanoid.Health / Humanoid.MaxHealth
+					end,
+					Text = {
+						Enabled = true, FollowBar = true, Ending = "", Position = "Left", Color = Color3_fromRGB(255, 255, 255), Transparency = 0,
+						Type = function(Player, CharacterObjects)
+							if not IsA(Player, "Player") then return end
+							local Humanoid = CharacterObjects.Humanoid
+							if not Humanoid then return end
+							return Humanoid.Health, Humanoid.Health ~= Humanoid.MaxHealth
+						end,
+					},
+				},
+				ArmorBar = {
+					Enabled = true, HideIfNoArmor = true, MovingGradient = false, Position = "Bottom",
+					Color = { Color3_fromRGB(52, 131, 235), Color3_fromRGB(52, 131, 235), Color3_fromRGB(52, 131, 235) },
+					Type = function(Player, CharacterObjects)
+						if not IsA(Player, "Player") then return 0 end
+						local armor, maxArmor = Utility.GetArmor(CharacterObjects)
+						return maxArmor > 0 and math_clamp(armor / maxArmor, 0, 1) or 0
+					end,
+					Text = {
+						Enabled = true, FollowBar = true, Ending = "%", Position = "Left", Color = Color3_fromRGB(255, 255, 255), Transparency = 0,
+						Type = function(Player, CharacterObjects)
+							if not IsA(Player, "Player") then return 0, false end
+							local armor, maxArmor = Utility.GetArmor(CharacterObjects)
+							return maxArmor > 0 and math_clamp((armor / maxArmor) * 100, 0, 100) or 0, armor > 0
+						end,
+					},
+				},
+			},
+			Chams = { Enabled = true, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, Fill = { Color3_fromRGB(216, 126, 157), 0.5 }, Outline = { Color3_fromRGB(0, 0, 0), 0.5 } },
+			Name = { Enabled = true, UseDisplay = true, Position = "Top", Color = Color3_fromRGB(255, 255, 255), Transparency = 0 },
+			TeamFlag = { Enabled = true, UseTeamColor = true, Color = Color3_fromRGB(200, 200, 200), Transparency = 0 },
+			Distance = { Enabled = true, Ending = "st", Position = "Bottom", Color = Color3_fromRGB(255, 255, 255), Transparency = 0 },
+			Weapon = { Enabled = true, Position = "Bottom", Color = Color3_fromRGB(255, 255, 255), Transparency = 0 },
+			Flags = {
+				Enabled = true, Position = "Right", Color = Color3_fromRGB(255, 255, 255), Transparency = 0,
+				Type = function(Player, CharacterObjects)
+					local Flags = {}
+					if not IsA(Player, "Player") then return Flags end
+					local Humanoid = CharacterObjects.Humanoid
+					if not Humanoid then return Flags end
+					local moving = Humanoid.MoveDirection.Magnitude > 0.05
+					local jumping = Humanoid.Jump or Humanoid:GetState() == Enum.HumanoidStateType.Jumping
+					if moving then table_insert(Flags, "moving") end
+					if jumping then table_insert(Flags, "jumping") end
+					if not moving and not jumping then table_insert(Flags, "idle") end
+					return Flags
+				end,
+			},
+		},
+	},
+	Connections = {}, Errors = {}, Objects = {}, Targets = {}, Folder = "ESP", Holder = nil,
+}
+
+local ESP = getgenv().ESP
+local ConnectionsTable, ObjectsTable, FolderLocation, ESPErrors, ESPSettings = ESP.Connections, ESP.Objects, ESP.Folder, ESP.Errors, ESP.Settings
+local ExecutorName = (getexecutorname and getexecutorname()) or "Unknown"
+
+local function P(p) return p:gsub("\\", "/") end
+if type(isfolder) == "function" and type(makefolder) == "function" then
+	local baseFolder, fontsFolder = P(FolderLocation), P(FolderLocation .. "/Fonts")
+	if not isfolder(baseFolder) then pcall(makefolder, baseFolder) end
+	if not isfolder(fontsFolder) then pcall(makefolder, fontsFolder) end
+
+	local FontsToDownload = {
+		["Tahoma"] = { Link = "https://github.com/LuckyHub1/LuckyHub/raw/main/zekton_rg.ttf", Weight = 9e9 },
+		["Minecraftia"] = { Link = "https://github.com/LuckyHub1/LuckyHub/raw/refs/heads/main/Minecraftia.ttf", Weight = 9e9 },
+		["Silkscreen"] = { Link = "https://github.com/LuckyHub1/LuckyHub/raw/refs/heads/main/Silkscreen.ttf", Weight = 9e9 },
+		["SmallestPixel7"] = { Link = "https://raw.githubusercontent.com/viera1337/primordial/main/Smallest_Pixel_7.ttf", Weight = 400 },
+	}
+	for Name, Table in pairs(FontsToDownload) do
+		local ttfPath, fontPath = P(fontsFolder .. "/" .. Name .. ".ttf"), P(fontsFolder .. "/" .. Name .. ".font")
+		if type(isfile) == "function" and type(writefile) == "function" then
+			if not isfile(ttfPath) then pcall(function() writefile(ttfPath, game:HttpGet(Table.Link)) end) end
+			if (not isfile(fontPath) or ExecutorName == "Potassium") and type(getcustomasset) == "function" then
+				local okAsset, assetId = pcall(getcustomasset, ttfPath)
+				if okAsset then
+					pcall(writefile, fontPath, HttpService:JSONEncode({
+						name = Name,
+						faces = {{ name = "Regular", weight = Table.Weight or 400, style = "normal", assetId = assetId }},
+					}))
+				end
+			end
+		end
+	end
+	if not getgenv().Fonts and type(listfiles) == "function" and type(getcustomasset) == "function" then
+		getgenv().Fonts = { Loaded = {} }
+		for _, FontPath in ipairs(listfiles(fontsFolder)) do
+			FontPath = P(FontPath)
+			local Name = string_match(FontPath, fontsFolder .. "/(.+)%.font")
+			if Name then
+				local ok, asset = pcall(getcustomasset, FontPath)
+				getgenv().Fonts.Loaded[Name] = ok and Font_new(asset, Enum.FontWeight.Regular) or Font_new(Enum.Font.SourceSans, Enum.FontWeight.Regular)
+			end
+		end
+	end
+end
+
+Utility = {}
+function Utility.GetArmor(CharacterObjects)
+	local character = CharacterObjects and CharacterObjects.Character
+	if not character then return 0, ARMOR_MAX_VALUE end
+	local ok, armor = pcall(function()
+		local bodyEffects = character:FindFirstChild("BodyEffects")
+		local armorVal = bodyEffects and bodyEffects:FindFirstChild("Armor")
+		return math_clamp(tonumber(armorVal and armorVal.Value) or 0, 0, ARMOR_MAX_VALUE)
+	end)
+	return ok and armor or 0, ARMOR_MAX_VALUE
+end
+
+function Utility.AddConnection(Signal, Function)
+	local Connection = Signal:Connect(function(...)
+		local Args = { ... }
+		local Success, Message = pcall(function() coroutine.wrap(Function)(table_unpack(Args)) end)
+		if not Success and not ESPErrors[Message] then
+			warn(string_format("[ESP ERROR] %s", tostring(Message)))
+			ESPErrors[Message] = Message
+			if Connection then Connection:Disconnect() end
+		end
+	end)
+	if Connection then table_insert(ConnectionsTable, Connection) end
+	return Connection
+end
+
+function Utility.CreateObject(Type, Properties)
+	local Object = Instance_new(Type)
+	for Index, Value in pairs(Properties) do Object[Index] = Value end
+	table_insert(ObjectsTable, Object)
+	return Object
+end
+
+function Utility.LerpBar(current, target, dt, upAlpha, downAlpha)
+	target = math_clamp(target or 0, 0, 1)
+	if current == nil then return target end
+	local delta = target - current
+	if math.abs(delta) < 0.0005 then return target end
+	local rate = (delta >= 0) and (upAlpha or BAR_LERP_UP_ALPHA) or (downAlpha or BAR_LERP_DOWN_ALPHA)
+	local factor = 1 - math.exp(-rate * math_clamp(dt or (1 / 60), 0, 0.1) * 60)
+	return current + delta * factor
+end
+
+function Utility.CalculateBox(cfg, RootPart, Parts)
+	local cam = Workspace.CurrentCamera
+	if not cam then return 0, 0, 0, 0, false end
+	local MinX, MinY, MaxX, MaxY = 9000, 9000, -9000, -9000
+	local Position, OnScreen = cam:WorldToViewportPoint(RootPart.Position)
+	if cfg.BoundingBox.DynamicBox then
+		for _, Part in ipairs(Parts) do
+			if IsA(Part, "BasePart") and Part.Name ~= "HumanoidRootPart" and Part.Transparency ~= 1 then
+				local cf, sz = Part.CFrame, Part.Size
+				local corners = {
+					cf * Vector3_new(sz.X/2, sz.Y/2, sz.Z/2), cf * Vector3_new(-sz.X/2, sz.Y/2, sz.Z/2),
+					cf * Vector3_new(sz.X/2, -sz.Y/2, sz.Z/2), cf * Vector3_new(-sz.X/2, -sz.Y/2, sz.Z/2),
+					cf * Vector3_new(sz.X/2, sz.Y/2, -sz.Z/2), cf * Vector3_new(-sz.X/2, sz.Y/2, -sz.Z/2),
+					cf * Vector3_new(sz.X/2, -sz.Y/2, -sz.Z/2), cf * Vector3_new(-sz.X/2, -sz.Y/2, -sz.Z/2),
+				}
+				for _, c in ipairs(corners) do
+					local sp = cam:WorldToViewportPoint(c)
+					MinX = math_min(MinX, sp.X); MinY = math_min(MinY, sp.Y)
+					MaxX = math_max(MaxX, sp.X); MaxY = math_max(MaxY, sp.Y)
+				end
+			end
+		end
+		return MaxX - MinX, MaxY - MinY, MinX, MinY, OnScreen
+	end
+	local scale = (RootPart.Size.Y * cam.ViewportSize.Y) / (math_max(Position.Z, 0.1) * 2)
+	local w, h = 3 * scale, 4.5 * scale
+	return w, h, Position.X - (w / 2), Position.Y - (h / 2), OnScreen
+end
+
+function Utility.GetFontType(cfg, Text)
+	local ft = string_lower(cfg.FontType)
+	if ft == "uppercase" then return string_upper(Text) end
+	if ft == "lowercase" then return string_lower(Text) end
+	return Text
+end
+
+function Utility.GetBarGradient(Colors, Moving, Position, BarValue, Clock)
+	local c1 = Colors[1] or Color3_fromRGB(255, 255, 255)
+	local c2 = Colors[2] or c1
+	local c3 = Colors[3] or c2
+	if not Moving then
+		local Rotations = {
+			["Top"] = { -180, Vector2_new(1 - BarValue, 0) },
+			["Bottom"] = { -180, Vector2_new(1 - BarValue, 0) },
+			["Left"] = { 90, Vector2_new(0, BarValue - 1) },
+			["Right"] = { 90, Vector2_new(0, BarValue - 1) },
+		}
+		local cfg = Rotations[Position] or Rotations["Left"]
+		return ColorSequence_new({ ColorSequenceKeypoint_new(0, c1), ColorSequenceKeypoint_new(0.5, c2), ColorSequenceKeypoint_new(1, c3) }), cfg[1], cfg[2]
+	end
+	local phase = (Clock * 0.45) % 1
+	local seq = ColorSequence_new({
+		ColorSequenceKeypoint_new(0, c1), ColorSequenceKeypoint_new(0.25, c2),
+		ColorSequenceKeypoint_new(0.5, c3), ColorSequenceKeypoint_new(0.75, c2), ColorSequenceKeypoint_new(1, c1),
+	})
+	return seq, (Position == "Top" or Position == "Bottom") and 0 or 90, (Position == "Top" or Position == "Bottom") and Vector2_new((phase * 2) - 1, 0) or Vector2_new(0, (phase * 2) - 1)
+end
+
+function Utility.IsTeammate(Player)
+	if not IsA(Player, "Player") or Player == LocalPlayer then return false end
+	return LocalPlayer.Team and Player.Team and (LocalPlayer.Team == Player.Team)
+end
+
+local TextAlignments = { ["Left"] = "Right", ["Right"] = "Left", ["Top"] = "Center", ["Bottom"] = "Center" }
+local Layout = {
+	{ UDim2_new(0, -1, 0, -1), UDim2_new(0.3, 0, 0, 1), Vector2_new(0, 0), 0 },
+	{ UDim2_new(0, -1, 0, -1), UDim2_new(0, 1, 0.3, 0), Vector2_new(0, 0), 180 },
+	{ UDim2_new(1, 1, 0, -1), UDim2_new(0.3, 0, 0, 1), Vector2_new(1, 0), 0 },
+	{ UDim2_new(1, 1, 0, -1), UDim2_new(0, 1, 0.3, 0), Vector2_new(1, 0), 180 },
+	{ UDim2_new(0, -1, 1, 1), UDim2_new(0.3, 0, 0, 1), Vector2_new(0, 1), 0 },
+	{ UDim2_new(0, -1, 1, 1), UDim2_new(0, 1, 0.3, 0), Vector2_new(0, 1), -180 },
+	{ UDim2_new(1, 1, 1, 1), UDim2_new(0.3, 0, 0, 1), Vector2_new(1, 1), 0 },
+	{ UDim2_new(1, 1, 1, 1), UDim2_new(0, 1, 0.3, 0), Vector2_new(1, 1), -180 },
+}
+
+local function GetEffectiveFontSize(cfg)
+	return (cfg and cfg.Font == "SmallestPixel7") and 9.5 or ((cfg and cfg.FontSize) or 12)
+end
+
+local uiParent = (type(gethui) == "function" and gethui()) or Service("CoreGui")
+ESP.Holder = Utility.CreateObject("ScreenGui", {
+	Name = "\n", ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets, ZIndexBehavior = Enum.ZIndexBehavior.Global,
+	ResetOnSpawn = false, DisplayOrder = 10000, IgnoreGuiInset = true, Parent = uiParent,
+})
+
+function ESP.RefreshStyle(Type)
+	Type = Type or "Players"
+	local cfg = ESPSettings[Type]
+	if not cfg or not ESP.Targets[Type] then return end
+	local fontObj = (getgenv().Fonts and getgenv().Fonts.Loaded and getgenv().Fonts.Loaded[cfg.Font]) or Font_new(Enum.Font.SourceSans)
+	local fontSize = GetEffectiveFontSize(cfg)
+	for _, targetInfo in pairs(ESP.Targets[Type]) do
+		if targetInfo.Objects then
+			for _, name in ipairs({ "TargetName", "TeamFlag", "Distance", "Flags", "Weapon", "HealthBarText", "ArmorBarText" }) do
+				local lbl = targetInfo.Objects[name]
+				if lbl then lbl.FontFace = fontObj; lbl.TextSize = fontSize end
+			end
+		end
+	end
+end
+
+function ESP.AddTarget(Target, Type)
+	if not Target then return end
+	ESP.Targets[Type] = ESP.Targets[Type] or {}
+	if ESP.Targets[Type][Target] then return end
+
+	local TargetInfo = { Objects = {}, CharacterObjects = {}, BarSmoothed = {}, CurrentTool = "none", LastTick = os_clock() }
+	local IsPlayer, IsBasePart = IsA(Target, "Player"), IsA(Target, "BasePart")
+	local Objects, CharacterObjects, BarSmoothed = TargetInfo.Objects, TargetInfo.CharacterObjects, TargetInfo.BarSmoothed
+	local CurrentESPSettings = ESPSettings[Type]
+	local ESPFont = (getgenv().Fonts and getgenv().Fonts.Loaded and getgenv().Fonts.Loaded[CurrentESPSettings.Font]) or Font_new(Enum.Font.SourceSans)
+	local ESPFontSize = GetEffectiveFontSize(CurrentESPSettings)
+
+	CharacterObjects.Character = IsPlayer and Target.Character or Target
+	CharacterObjects.Children = CharacterObjects.Character and CharacterObjects.Character:GetChildren() or {}
+	CharacterObjects.Descendants = CharacterObjects.Character and CharacterObjects.Character:GetDescendants() or {}
+	if IsPlayer and CharacterObjects.Character then
+		CharacterObjects.HumanoidRootPart = CharacterObjects.Character:FindFirstChild("HumanoidRootPart")
+		CharacterObjects.Humanoid = CharacterObjects.Character:FindFirstChildWhichIsA("Humanoid")
+	end
+
+	local function bindCharWatchers(char)
+		if not char then return end
+		TargetInfo.ToolAddedConn = Utility.AddConnection(char.ChildAdded, function(c) if IsA(c, "Tool") then TargetInfo.CurrentTool = c.Name end end)
+		TargetInfo.ToolRemovedConn = Utility.AddConnection(char.ChildRemoved, function(c) if IsA(c, "Tool") then TargetInfo.CurrentTool = "none" end end)
+	end
+
+	if IsPlayer then
+		TargetInfo.CharacterConnection = Utility.AddConnection(Target.CharacterAdded, function(Character)
+			table_clear(BarSmoothed)
+			CharacterObjects.Character = Character
+			CharacterObjects.HumanoidRootPart = WaitForChild(Character, "HumanoidRootPart", 10)
+			CharacterObjects.Humanoid = WaitForChild(Character, "Humanoid", 10)
+			CharacterObjects.Children = Character:GetChildren()
+			CharacterObjects.Descendants = Character:GetDescendants()
+			if Objects["Highlight"] then Objects["Highlight"].Adornee = Character end
+			bindCharWatchers(Character)
+		end)
+		bindCharWatchers(CharacterObjects.Character)
+	end
+
+	Objects["Highlight"] = Utility.CreateObject("Highlight", { Parent = CharacterObjects.Character, Adornee = CharacterObjects.Character })
+	Objects["TargetHolder"] = Utility.CreateObject("Frame", { Parent = ESP.Holder, Visible = true, BackgroundTransparency = 1, Size = UDim2_new(0, 0, 0, 0), BorderSizePixel = 0 })
+	Objects["TopHolder"] = Utility.CreateObject("Frame", { Parent = Objects["TargetHolder"], AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, AnchorPoint = Vector2_new(0, 1), Position = UDim2_new(0, -2, 0, -5), Size = UDim2_new(1, 4, 0, 0), BorderSizePixel = 0 })
+	Objects["BottomHolder"] = Utility.CreateObject("Frame", { Parent = Objects["TargetHolder"], AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Position = UDim2_new(0, -2, 1, 3), Size = UDim2_new(1, 4, 0, 0), BorderSizePixel = 0 })
+	Objects["LeftHolder"] = Utility.CreateObject("Frame", { Parent = Objects["TargetHolder"], AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, AnchorPoint = Vector2_new(1, 0), Position = UDim2_new(0, -4, 0, -2), Size = UDim2_new(0, 0, 1, 4), BorderSizePixel = 0 })
+	Objects["RightHolder"] = Utility.CreateObject("Frame", { Parent = Objects["TargetHolder"], AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Position = UDim2_new(1, 8, 0, -2), Size = UDim2_new(0, 0, 1, 4), BorderSizePixel = 0 })
+
+	Objects["TopTextHolder"] = Utility.CreateObject("Frame", { Parent = Objects["TopHolder"], AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Size = UDim2_new(1, 0, 0, 0), BorderSizePixel = 0 })
+	Utility.CreateObject("UIListLayout", { Parent = Objects["TopTextHolder"], VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim_new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder })
+	Objects["NameRowHolder"] = Utility.CreateObject("Frame", { Parent = Objects["TopTextHolder"], AutomaticSize = Enum.AutomaticSize.XY, BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 1 })
+	Utility.CreateObject("UIListLayout", { Parent = Objects["NameRowHolder"], FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim_new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder })
+
+	Objects["BottomTextHolder"] = Utility.CreateObject("Frame", { Parent = Objects["BottomHolder"], LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Size = UDim2_new(1, 0, 0, 0), BorderSizePixel = 0 })
+	Utility.CreateObject("UIListLayout", { Parent = Objects["BottomTextHolder"], HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim_new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder })
+	Objects["LeftTextHolder"] = Utility.CreateObject("Frame", { Parent = Objects["LeftHolder"], AutomaticSize = Enum.AutomaticSize.XY, BackgroundTransparency = 1, Size = UDim2_new(1, 0, 0, 0), BorderSizePixel = 0 })
+	Utility.CreateObject("UIListLayout", { Parent = Objects["LeftTextHolder"], HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim_new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder })
+	Objects["RightTextHolder"] = Utility.CreateObject("Frame", { Parent = Objects["RightHolder"], LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.XY, BackgroundTransparency = 1, Size = UDim2_new(0, 0, 0, 0), BorderSizePixel = 0 })
+	Utility.CreateObject("UIListLayout", { Parent = Objects["RightTextHolder"], HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim_new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder })
+
+	Objects["TopBarHolder"] = Utility.CreateObject("Frame", { Visible = false, Parent = Objects["TopHolder"], AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Size = UDim2_new(1, 0, 0, 0), BorderSizePixel = 0 })
+	Utility.CreateObject("UIListLayout", { Parent = Objects["TopBarHolder"], HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim_new(0, 1), VerticalAlignment = Enum.VerticalAlignment.Bottom, SortOrder = Enum.SortOrder.LayoutOrder })
+	Objects["BottomBarHolder"] = Utility.CreateObject("Frame", { Visible = false, Parent = Objects["BottomHolder"], AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Size = UDim2_new(1, 0, 0, 0), BorderSizePixel = 0 })
+	Utility.CreateObject("UIListLayout", { Parent = Objects["BottomBarHolder"], HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim_new(0, 1), VerticalAlignment = Enum.VerticalAlignment.Bottom, SortOrder = Enum.SortOrder.LayoutOrder })
+	Objects["LeftBarHolder"] = Utility.CreateObject("Frame", { Visible = false, Parent = Objects["LeftHolder"], AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Size = UDim2_new(0, 0, 1, 0), BorderSizePixel = 0 })
+	Utility.CreateObject("UIListLayout", { Parent = Objects["LeftBarHolder"], FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim_new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder })
+	Objects["RightBarHolder"] = Utility.CreateObject("Frame", { Visible = false, Parent = Objects["RightHolder"], AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Size = UDim2_new(0, 0, 1, 0), BorderSizePixel = 0 })
+	Utility.CreateObject("UIListLayout", { Parent = Objects["RightBarHolder"], FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim_new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder })
+
+	Utility.CreateObject("UIListLayout", { Parent = Objects["TopHolder"], VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim_new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder })
+	Utility.CreateObject("UIListLayout", { Parent = Objects["BottomHolder"], Padding = UDim_new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder })
+	Utility.CreateObject("UIListLayout", { Parent = Objects["LeftHolder"], FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim_new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder })
+	Utility.CreateObject("UIListLayout", { Parent = Objects["RightHolder"], FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Left, Padding = UDim_new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder })
+
+	Objects["BoxGlow"] = Utility.CreateObject("ImageLabel", { Parent = Objects["TargetHolder"], Image = "rbxassetid://110204605000367", ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect_new(Vector2_new(21, 21), Vector2_new(79, 79)), AutomaticSize = Enum.AutomaticSize.XY, ImageTransparency = 0.65, ResampleMode = Enum.ResamplerMode.Pixelated, BackgroundTransparency = 1, Position = UDim2_new(0, -21, 0, -21), BorderSizePixel = 0 })
+	Objects["BoxGlowGradient"] = Utility.CreateObject("UIGradient", { Parent = Objects["BoxGlow"], Rotation = 90 })
+	Utility.CreateObject("UIPadding", { Parent = Objects["BoxGlow"], PaddingTop = UDim_new(0, 21), PaddingBottom = UDim_new(0, 20), PaddingLeft = UDim_new(0, 21), PaddingRight = UDim_new(0, 20) })
+
+	Objects["BoxOutlineHolder"] = Utility.CreateObject("Frame", { Parent = Objects["BoxGlow"], Visible = false, BackgroundTransparency = 1, BorderSizePixel = 0 })
+	Objects["BoxOutline"] = Utility.CreateObject("UIStroke", { Parent = Objects["BoxOutlineHolder"], Thickness = 3, LineJoinMode = Enum.LineJoinMode.Miter })
+	Objects["BoxOutlineGradient"] = Utility.CreateObject("UIGradient", { Parent = Objects["BoxOutline"], Rotation = 90 })
+
+	Objects["BoxInlineHolder"] = Utility.CreateObject("Frame", { Parent = Objects["BoxGlow"], Visible = false, BackgroundTransparency = 1, Position = UDim2_new(0, -1, 0, -1), BorderSizePixel = 0 })
+	Objects["BoxInline"] = Utility.CreateObject("UIStroke", { Parent = Objects["BoxInlineHolder"], Color = Color3_fromRGB(255, 255, 255), LineJoinMode = Enum.LineJoinMode.Miter })
+	Objects["BoxInlineGradient"] = Utility.CreateObject("UIGradient", { Parent = Objects["BoxInline"], Rotation = 90 })
+
+	Objects["BoxFill"] = Utility.CreateObject("Frame", { Parent = Objects["BoxGlow"], Visible = false, BackgroundColor3 = Color3_fromRGB(255, 255, 255), BorderSizePixel = 0 })
+	Objects["BoxFillGradient"] = Utility.CreateObject("UIGradient", { Parent = Objects["BoxFill"], Rotation = 90 })
+
+	Objects["CornerHolder"] = Utility.CreateObject("Frame", { Parent = Objects["BoxGlow"], Visible = false, BackgroundTransparency = 1, Position = UDim2_new(0, -1, 0, -1), BorderSizePixel = 0 })
+	for i = 1, 8 do
+		Objects["Line_" .. i] = Utility.CreateObject("Frame", { Parent = Objects["CornerHolder"], Visible = false, BackgroundColor3 = Color3_fromRGB(255, 255, 255), BorderSizePixel = 0 })
+		Utility.CreateObject("UIStroke", { Parent = Objects["Line_" .. i], Thickness = 1, LineJoinMode = Enum.LineJoinMode.Miter })
+	end
+
+	for BarName, Bar in pairs(CurrentESPSettings.Bars) do
+		Objects[BarName .. "Outline"] = Utility.CreateObject("Frame", { Parent = Objects[Bar.Position .. "BarHolder"], ZIndex = 5, BackgroundColor3 = Color3_fromRGB(0, 0, 0), BorderSizePixel = 0 })
+		Utility.CreateObject("UIStroke", { Parent = Objects[BarName .. "Outline"], Thickness = 1, LineJoinMode = Enum.LineJoinMode.Miter })
+		Objects[BarName] = Utility.CreateObject("Frame", { Parent = Objects[BarName .. "Outline"], ZIndex = 6, BackgroundColor3 = Color3_fromRGB(255, 255, 255), BorderSizePixel = 0 })
+		Objects[BarName .. "Gradient"] = Utility.CreateObject("UIGradient", { Parent = Objects[BarName], Rotation = 90 })
+		Objects[BarName .. "Text"] = Utility.CreateObject("TextLabel", { Parent = Objects[Bar.Position .. "TextHolder"], FontFace = ESPFont, TextSize = ESPFontSize, LayoutOrder = 2, TextColor3 = Color3_fromRGB(255, 255, 255), Text = "", AnchorPoint = Vector2_new(0, 1), BorderSizePixel = 0, Visible = false, BackgroundTransparency = 1, ZIndex = 5, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2_new(1, 0, 0, 0) })
+		Utility.CreateObject("UIStroke", { Parent = Objects[BarName .. "Text"], Color = Color3_fromRGB(0, 0, 0), LineJoinMode = Enum.LineJoinMode.Miter })
+	end
+
+	for _, labelName in ipairs({ "TargetName", "TeamFlag", "Distance", "Flags", "Weapon" }) do
+		local holderName = (labelName == "TargetName" or labelName == "TeamFlag") and "NameRowHolder" or (labelName == "Flags" and "RightTextHolder" or "BottomTextHolder")
+		local isRowItem = (labelName == "TargetName" or labelName == "TeamFlag")
+		Objects[labelName] = Utility.CreateObject("TextLabel", {
+			Parent = Objects[holderName], FontFace = ESPFont, TextSize = ESPFontSize, LayoutOrder = (labelName == "TeamFlag") and 2 or 1,
+			TextColor3 = Color3_fromRGB(255, 255, 255), Text = labelName == "Weapon" and "none" or "", AnchorPoint = Vector2_new(0, 1),
+			BorderSizePixel = 0, Visible = false, BackgroundTransparency = 1, ZIndex = 5,
+			AutomaticSize = isRowItem and Enum.AutomaticSize.XY or Enum.AutomaticSize.Y, Size = isRowItem and UDim2_new(0, 0, 0, 0) or UDim2_new(1, 0, 0, 0),
+		})
+		Utility.CreateObject("UIStroke", { Parent = Objects[labelName], Color = Color3_fromRGB(0, 0, 0), LineJoinMode = Enum.LineJoinMode.Miter })
+	end
+
+	function TargetInfo.Update(dt)
+		local cfg = ESPSettings[Type]
+		local cam = Workspace.CurrentCamera
+		if not cfg or not cfg.Enabled or not cam then
+			if Objects["TargetHolder"] then Objects["TargetHolder"].Visible = false end
+			if Objects["Highlight"] then Objects["Highlight"].Enabled = false end
+			return
+		end
+		if (os_clock() - TargetInfo.LastTick) < (1 / cfg.RefreshRate) then return end
+		if not CharacterObjects.Character or not CharacterObjects.Character.Parent then return end
+
+		local CurrentChildren = CharacterObjects.Character:GetChildren()
+		local CurrentDescendants = CharacterObjects.Character:GetDescendants()
+		if #CharacterObjects.Children ~= #CurrentChildren or #CharacterObjects.Descendants ~= #CurrentDescendants then
+			CharacterObjects.Children, CharacterObjects.Descendants = CurrentChildren, CurrentDescendants
+		end
+
+		local NowClock = os_clock()
+		local Elapsed = math_max(dt or (NowClock - TargetInfo.LastTick), 0)
+		TargetInfo.LastTick = NowClock
+		Objects["TargetHolder"].Visible = false
+		Objects["Highlight"].Enabled = false
+
+		if (not cfg.LocalPlayer) and Target == LocalPlayer then return end
+		if cfg.TeamCheck and IsPlayer and Target ~= LocalPlayer and Utility.IsTeammate(Target) then return end
+
+		if IsPlayer then
+			CharacterObjects.HumanoidRootPart = CharacterObjects.HumanoidRootPart or FindFirstChild(CharacterObjects.Character, "HumanoidRootPart")
+			CharacterObjects.Humanoid = CharacterObjects.Humanoid or FindFirstChildWhichIsA(CharacterObjects.Character, "Humanoid")
+			if not CharacterObjects.HumanoidRootPart or not CharacterObjects.Humanoid then return end
+		else
+			CharacterObjects.HumanoidRootPart = CharacterObjects.HumanoidRootPart or (IsBasePart and Target or CharacterObjects.Character.PrimaryPart)
+			if not CharacterObjects.HumanoidRootPart then return end
+		end
+
+		local Distance = (cam.CFrame.Position - CharacterObjects.HumanoidRootPart.Position).Magnitude
+		if Distance > cfg.MaxDistance then return end
+
+		local BodyParts = cfg.BoundingBox.IncludeAccessories and CharacterObjects.Descendants or CharacterObjects.Children
+		local BoxWidth, BoxHeight, BoxPositionX, BoxPositionY, OnScreen = Utility.CalculateBox(cfg, CharacterObjects.HumanoidRootPart, IsBasePart and { Target } or BodyParts)
+		if not OnScreen or BoxWidth <= 0 or BoxHeight <= 0 then return end
+
+		Objects["TargetHolder"].Visible = true
+		Objects["TargetHolder"].Position = UDim2_fromOffset(math_floor(BoxPositionX), math_floor(BoxPositionY))
+		Objects["TargetHolder"].Size = UDim2_fromOffset(math_floor(BoxWidth), math_floor(BoxHeight))
+
+		local BoxOutline, BoxInline, BoxFill, BoxGlow = Objects["BoxOutline"], Objects["BoxInline"], Objects["BoxFill"], Objects["BoxGlow"]
+		local bb = cfg.BoundingBox
+		if bb.Enabled then
+			local glow = bb.Glow
+			BoxGlow.ImageTransparency = glow.Enabled and 0 or 1
+			if glow.Enabled then
+				Objects["BoxGlowGradient"].Rotation = glow.Rotation
+				Objects["BoxGlowGradient"].Color = ColorSequence_new({ ColorSequenceKeypoint_new(0, glow.Color[1]), ColorSequenceKeypoint_new(1, glow.Color[2]) })
+				Objects["BoxGlowGradient"].Transparency = NumberSequence_new({ NumberSequenceKeypoint_new(0, glow.Transparency[1]), NumberSequenceKeypoint_new(1, glow.Transparency[2]) })
+			end
+			if bb.Type == "2D" then
+				Objects["CornerHolder"].Visible = false
+				BoxOutline.Parent.Visible = true; BoxOutline.Parent.Size = UDim2_fromOffset(BoxWidth, BoxHeight)
+				BoxInline.Parent.Visible = true; BoxInline.Parent.Size = UDim2_fromOffset(BoxWidth + 2, BoxHeight + 2)
+				Objects["BoxInlineGradient"].Color = ColorSequence_new({ ColorSequenceKeypoint_new(0, bb.Color[1]), ColorSequenceKeypoint_new(1, bb.Color[2]) })
+				Objects["BoxInlineGradient"].Transparency = NumberSequence_new({ NumberSequenceKeypoint_new(0, bb.Transparency[1]), NumberSequenceKeypoint_new(1, bb.Transparency[2]) })
+				Objects["BoxInlineGradient"].Rotation = bb.Rotation
+				Objects["BoxOutlineGradient"].Transparency = NumberSequence_new({ NumberSequenceKeypoint_new(0, bb.Transparency[1]), NumberSequenceKeypoint_new(1, bb.Transparency[2]) })
+				Objects["BoxOutlineGradient"].Rotation = bb.Rotation
+				BoxFill.Visible = bb.Fill.Enabled; BoxFill.Size = UDim2_fromOffset(BoxWidth, BoxHeight)
+				Objects["BoxFillGradient"].Rotation = bb.Fill.Rotation
+				Objects["BoxFillGradient"].Color = ColorSequence_new({ ColorSequenceKeypoint_new(0, bb.Fill.Color[1]), ColorSequenceKeypoint_new(1, bb.Fill.Color[2]) })
+				Objects["BoxFillGradient"].Transparency = NumberSequence_new({ NumberSequenceKeypoint_new(0, bb.Fill.Transparency[1]), NumberSequenceKeypoint_new(1, bb.Fill.Transparency[2]) })
+			else
+				BoxOutline.Parent.Visible = false; BoxInline.Parent.Visible = false; BoxFill.Visible = false
+				Objects["CornerHolder"].Visible = true; Objects["CornerHolder"].Size = UDim2_fromOffset(BoxWidth + 2, BoxHeight + 2)
+				for i = 1, 8 do
+					local Line, LayoutPosition = Objects["Line_" .. i], Layout[i]
+					Line.UIStroke.Transparency = bb.Transparency[1]; Line.Position = LayoutPosition[1]; Line.Rotation = LayoutPosition[4]
+					Line.BackgroundColor3 = bb.Color[1]; Line.BackgroundTransparency = bb.Transparency[1]; Line.Size = LayoutPosition[2]; Line.AnchorPoint = LayoutPosition[3]; Line.Visible = true
+				end
+			end
+		else
+			BoxGlow.ImageTransparency = 1; BoxOutline.Parent.Visible = false; BoxInline.Parent.Visible = false; BoxFill.Visible = false; Objects["CornerHolder"].Visible = false
+		end
+
+		local ActiveFont = (getgenv().Fonts and getgenv().Fonts.Loaded and getgenv().Fonts.Loaded[cfg.Font]) or Font_new(Enum.Font.SourceSans)
+		local ActiveFontSize = GetEffectiveFontSize(cfg)
+		local currentArmor = IsPlayer and Utility.GetArmor(CharacterObjects) or 0
+
+		for BarName, BarInfo in pairs(cfg.Bars) do
+			local Bar, BarOutline, BarGradient = Objects[BarName], Objects[BarName .. "Outline"], Objects[BarName .. "Gradient"]
+			local NewParent = Objects[BarInfo.Position .. "BarHolder"]
+			local hideArmor = (BarName == "ArmorBar") and BarInfo.HideIfNoArmor and (currentArmor <= 0)
+			if BarInfo.Enabled and IsPlayer and not hideArmor then
+				local BarValue = Utility.LerpBar(BarSmoothed[BarName], BarInfo.Type(Target, CharacterObjects) or 0, Elapsed, BAR_LERP_UP_ALPHA, BAR_LERP_DOWN_ALPHA)
+				BarSmoothed[BarName] = BarValue
+				local seq, rot, offset = Utility.GetBarGradient(BarInfo.Color, BarInfo.MovingGradient, BarInfo.Position, BarValue, NowClock)
+				NewParent.Visible = true
+				Bar.AnchorPoint = (BarInfo.Position == "Left" or BarInfo.Position == "Right") and Vector2_new(0, 1) or Vector2_new(0, 0)
+				Bar.Position = (BarInfo.Position == "Left" or BarInfo.Position == "Right") and UDim2_new(0, 0, 1, 0) or UDim2_new(0, 0, 0, 0)
+				Bar.Size = (BarInfo.Position == "Left" or BarInfo.Position == "Right") and UDim2_new(0, 1, BarValue, 0) or UDim2_new(BarValue, 0, 0, 1)
+				BarOutline.Parent = NewParent
+				BarOutline.Size = (BarInfo.Position == "Left" or BarInfo.Position == "Right") and UDim2_new(0, 1, 1, 0) or UDim2_new(1, 0, 0, 1)
+				BarGradient.Rotation = rot; BarGradient.Offset = offset; BarGradient.Color = seq
+			else
+				BarSmoothed[BarName] = nil; NewParent.Visible = false
+			end
+			local BarText = Objects[BarName .. "Text"]
+			if BarInfo.Text.Enabled and IsPlayer and not hideArmor then
+				local TextValue, TextVisible = BarInfo.Text.Type(Target, CharacterObjects)
+				BarText.FontFace = ActiveFont; BarText.TextSize = ActiveFontSize
+				BarText.Text = string_format("%d%s", math_floor(TextValue or 0), BarInfo.Text.Ending)
+				BarText.TextColor3 = BarInfo.Text.Color; BarText.TextTransparency = BarInfo.Text.Transparency; BarText.UIStroke.Transparency = BarInfo.Text.Transparency
+				if BarInfo.Text.FollowBar then
+					BarText.Visible = TextVisible and true or false
+					BarText.Parent = Bar
+					BarText.ZIndex = 10
+				else
+					BarText.Visible = true
+					BarText.Parent = Objects[BarInfo.Text.Position .. "TextHolder"]
+					BarText.ZIndex = 5
+				end
+			else
+				BarText.Visible = false
+			end
+		end
+
+		local Chams = Objects["Highlight"]
+		Chams.Enabled = cfg.Chams.Enabled
+		if cfg.Chams.Enabled then
+			Chams.Adornee = CharacterObjects.Character; Chams.DepthMode = cfg.Chams.DepthMode
+			Chams.FillColor = cfg.Chams.Fill[1]; Chams.FillTransparency = cfg.Chams.Fill[2]
+			Chams.OutlineColor = cfg.Chams.Outline[1]; Chams.OutlineTransparency = cfg.Chams.Outline[2]
+		end
+
+		local NameRow, NameText, TeamFlagText = Objects["NameRowHolder"], Objects["TargetName"], Objects["TeamFlag"]
+		if NameRow then NameRow.Parent = Objects[cfg.Name.Position .. "TextHolder"] end
+		if cfg.Name.Enabled then
+			NameText.FontFace = ActiveFont; NameText.TextSize = ActiveFontSize; NameText.Visible = true
+			NameText.Text = Utility.GetFontType(cfg, cfg.Name.UseDisplay and (IsPlayer and Target.DisplayName or Target.Name) or Target.Name)
+			NameText.TextXAlignment = Enum.TextXAlignment.Center; NameText.TextColor3 = cfg.Name.Color; NameText.TextTransparency = cfg.Name.Transparency; NameText.UIStroke.Transparency = cfg.Name.Transparency
+		else
+			NameText.Visible = false
+		end
+
+		local tf = cfg.TeamFlag
+		if tf and tf.Enabled and IsPlayer and Target.Team and Target.Team.Name ~= "" then
+			TeamFlagText.FontFace = ActiveFont; TeamFlagText.TextSize = ActiveFontSize; TeamFlagText.Visible = true
+			TeamFlagText.Text = Utility.GetFontType(cfg, string_format("[ %s ]", Target.Team.Name))
+			TeamFlagText.TextXAlignment = Enum.TextXAlignment.Center
+			TeamFlagText.TextColor3 = (tf.UseTeamColor and Target.Team.TeamColor and Target.Team.TeamColor.Color) or tf.Color
+			TeamFlagText.TextTransparency = tf.Transparency; TeamFlagText.UIStroke.Transparency = tf.Transparency
+		else
+			TeamFlagText.Visible = false
+		end
+		if NameRow then NameRow.Visible = (NameText.Visible or TeamFlagText.Visible) end
+
+		for _, item in ipairs({
+			{ cfg.Distance, Objects["Distance"], Utility.GetFontType(cfg, string_format("%d%s", math_floor(Distance), cfg.Distance.Ending)) },
+			{ cfg.Weapon, Objects["Weapon"], IsPlayer and Utility.GetFontType(cfg, TargetInfo.CurrentTool) or nil },
+			{ cfg.Flags, Objects["Flags"], table_concat(cfg.Flags.Type(Target, CharacterObjects) or {}, "\n") },
+		}) do
+			local info, lbl, txt = item[1], item[2], item[3]
+			if info.Enabled and txt then
+				lbl.FontFace = ActiveFont; lbl.TextSize = ActiveFontSize; lbl.Visible = true
+				lbl.TextXAlignment = TextAlignments[info.Position]; lbl.Parent = Objects[info.Position .. "TextHolder"]
+				lbl.TextColor3 = info.Color; lbl.TextTransparency = info.Transparency; lbl.UIStroke.Transparency = info.Transparency; lbl.Text = txt
+			else
+				lbl.Visible = false
+			end
+		end
+	end
+
+	function TargetInfo.Remove()
+		for _, Object in pairs(Objects) do pcall(function() Object:Destroy() end) end
+		for _, connName in ipairs({ "CharacterConnection", "ToolAddedConn", "ToolRemovedConn" }) do
+			if TargetInfo[connName] then TargetInfo[connName]:Disconnect() end
+		end
+		ESP.Targets[Type][Target] = nil
+	end
+
+	ESP.Targets[Type][Target] = TargetInfo
+end
+
+function ESP.RemoveTarget(NewTarget, Type)
+	for t in pairs(ESPSettings) do
+		if ESP.Targets[t] and ESP.Targets[t][NewTarget] then ESP.Targets[t][NewTarget].Remove() end
+	end
+end
+
+function ESP.Unload()
+	for _, c in ipairs(ConnectionsTable) do pcall(function() c:Disconnect() end) end
+	table_clear(ConnectionsTable)
+	for Type, targetMap in pairs(ESP.Targets) do
+		if type(targetMap) == "table" then
+			for _, info in pairs(targetMap) do
+				if info and info.Remove then pcall(info.Remove) end
+			end
+			table_clear(targetMap)
+		end
+	end
+	for _, obj in ipairs(ObjectsTable) do pcall(function() obj:Destroy() end) end
+	table_clear(ObjectsTable)
+	if ESP.Holder then pcall(function() ESP.Holder:Destroy() end); ESP.Holder = nil end
+	getgenv().Fonts = nil
+end
+
+for _, Player in ipairs(Players:GetPlayers()) do ESP.AddTarget(Player, "Players") end
+Utility.AddConnection(Players.PlayerAdded, LPH_NO_VIRTUALIZE(function(Player)
+	Player.CharacterAdded:Wait()
+	ESP.AddTarget(Player, "Players")
+end))
+Utility.AddConnection(Players.PlayerRemoving, LPH_NO_VIRTUALIZE(function(Player) ESP.RemoveTarget(Player, "Players") end))
+Utility.AddConnection(RunService.PreRender, LPH_NO_VIRTUALIZE(function(dt)
+	for Type in pairs(ESPSettings) do
+		if ESP.Targets[Type] then
+			for _, Target in pairs(ESP.Targets[Type]) do Target.Update(dt) end
+		end
+	end
+end))
+
+-- =========================================================
+-- ARGON WINDOW (MERGED VISUALS + ESP + WORLD + SETTINGS)
+-- =========================================================
+local Window = Library:CreateWindow({
+	Title = "argon",
+	Footer = "argon merged v" .. tostring(Library.Version or "1.0"),
+	Icon = "atom",
+	NotifySide = "Right",
+})
+
+local Tabs = {
+	Visuals = Window:AddTab("Visuals", "eye"),
+	World = Window:AddTab("World", "globe"),
+  ["UI Settings"] = Window:AddTab("Settings", "settings"),
+}
+
+-- ---- VISUALS: SUB-TABBOX (Effects / ESP) ----
+local VisualSubTabs = Tabs.Visuals:AddLeftTabbox()
+        local EffectsTab = VisualSubTabs:AddTab("aura")
+local ESPTab = VisualSubTabs:AddTab("ESP")
+
+local VisualRightTabs = Tabs.Visuals:AddRightTabbox()
+local CharTab = VisualRightTabs:AddTab("Character")
+        local ESPDisplayTab = VisualRightTabs:AddTab("ESP settings")
+
+-- Aura & Gradient
+EffectsTab:AddToggle("AuraEnabled", {
+	Text = "Enable Aura",
+	Default = false,
+	Callback = function(v) clout = v; if clout then sync_aura() else wipe_spit() end end,
+})
+EffectsTab:AddDropdown("AuraSelection", {
+	Text = "Select Auras",
+	Values = sussy,
+	Default = {},
+	Multi = true,
+	Callback = function(selected)
+		table.clear(aura_pick)
+		if type(selected) == "table" then
+			for k, v in pairs(selected) do
+				if type(k) == "string" and v then aura_pick[k] = true
+				elseif type(v) == "string" then aura_pick[v] = true end
+			end
+		end
+		if clout then sync_aura() end
+	end,
+})
+EffectsTab:AddButton({
+	Text = "Clear Selected Auras",
+	Func = function()
+		table.clear(aura_pick)
+		wipe_spit()
+		Library:Notify({ Title = "Aura", Description = "Cleared selected auras", Time = 2 })
+	end,
+})
+EffectsTab:AddDivider()
+
+local function grad_edit(idx, col)
+	if typeof(col) == "Color3" then
+		aura_drip[idx] = col
+		if clout then sync_aura() end
+		if skid_trail and trail_grad then sync_trail() end
+	end
+end
+
+EffectsTab:AddToggle("GradColor1Enable", { Text = "Color (Start)", Default = true, Callback = function(v) aura_flex[1] = v; if clout then sync_aura() end; if skid_trail and trail_grad then sync_trail() end end })
+	:AddColorPicker("GradColor1", { Default = aura_drip[1], Title = "Gradient Color 1", Callback = function(c) grad_edit(1, c) end })
+EffectsTab:AddToggle("GradColor2Enable", { Text = "Color (Middle)", Default = true, Callback = function(v) aura_flex[2] = v; if clout then sync_aura() end; if skid_trail and trail_grad then sync_trail() end end })
+	:AddColorPicker("GradColor2", { Default = aura_drip[2], Title = "Gradient Color 2", Callback = function(c) grad_edit(2, c) end })
+EffectsTab:AddToggle("GradColor3Enable", { Text = "Color (End)", Default = true, Callback = function(v) aura_flex[3] = v; if clout then sync_aura() end; if skid_trail and trail_grad then sync_trail() end end })
+	:AddColorPicker("GradColor3", { Default = aura_drip[3], Title = "Gradient Color 3", Callback = function(c) grad_edit(3, c) end })
+
+EffectsTab:AddButton({
+	Text = "Rainbow Gradient Preset",
+	Func = function()
+		local preset = { Color3.fromRGB(255, 95, 135), Color3.fromRGB(130, 220, 255), Color3.fromRGB(255, 225, 110) }
+		for i = 1, 3 do
+			aura_drip[i] = preset[i]
+			if Options["GradColor" .. i] and Options["GradColor" .. i].SetValue then
+				pcall(function() Options["GradColor" .. i]:SetValue(preset[i]) end)
+			end
+		end
+		if clout then sync_aura() end
+		if skid_trail and trail_grad then sync_trail() end
+	end,
+})
+
+-- Character, Tool Material, Trail & Jump Circle
+CharTab:AddToggle("ChinaHatEnabled", { Text = "China Hat", Default = hat_drip, Callback = function(v) hat_drip = v; if v then pop_hat() else yeet_hat() end end })
+	:AddColorPicker("ChinaHatColor", { Default = hat_rgb, Title = "China Hat Color", Callback = function(c) hat_rgb = c; if hat_obj then hat_obj.Color3 = c end end })
+CharTab:AddToggle("KorbloxEnabled", { Text = "Korblox", Default = leg_gone, Callback = function(v) leg_gone = v; if v then flex_leg() end end })
+CharTab:AddToggle("HeadlessEnabled", { Text = "Headless", Default = skull_gone, Callback = function(v) skull_gone = v; if not v then unskull() end end })
+CharTab:AddDivider()
+
+CharTab:AddToggle("ToolMaterialEnabled", { Text = "Held Tool Material", Default = false, Callback = function(v) tool_mat_state.enabled = v; apply_tool_material(true) end })
+	:AddColorPicker("ToolMaterialColor", { Default = tool_mat_state.color, Title = "Tool Color", Callback = function(c) tool_mat_state.color = c; if tool_mat_state.enabled then apply_tool_material(true) end end })
+CharTab:AddDropdown("ToolMaterialType", { Text = "Material", Values = tool_material_list, Default = tool_mat_state.material_name, Callback = function(v) tool_mat_state.material_name = v; if tool_mat_state.enabled then apply_tool_material(true) end end })
+CharTab:AddButton({ Text = "Restore Tool", Func = function() restore_all_tracked_tools() end })
+CharTab:AddDivider()
+
+CharTab:AddToggle("TrailEnabled", { Text = "Feet Trail", Default = false, Callback = function(v) skid_trail = v; if v then sync_trail() else wipe_trail() end end })
+	:AddColorPicker("TrailColor", { Default = trail_rgb, Title = "Trail Solid Color", Callback = function(c) trail_rgb = c; if skid_trail and not trail_grad then sync_trail() end end })
+CharTab:AddDropdown("TrailAssetSelection", { Text = "Trail Asset", Values = baka, Default = owo, Callback = function(v) owo = v; load_trail(v); if skid_trail then sync_trail() end end })
+CharTab:AddToggle("TrailUseGradient", { Text = "Use Aura Gradient", Default = true, Callback = function(v) trail_grad = v; if skid_trail then sync_trail() end end })
+CharTab:AddSlider("TrailLifetime", { Text = "Trail Lifetime", Default = trail_life, Min = 0.2, Max = 2.0, Rounding = 2, Callback = function(v) trail_life = v; if skid_trail then sync_trail() end end })
+CharTab:AddSlider("TrailWidth", { Text = "Trail Width", Default = trail_fat, Min = 0.2, Max = 6.0, Rounding = 2, Callback = function(v) trail_fat = v; if skid_trail then sync_trail() end end })
+CharTab:AddSlider("TrailLayers", { Text = "Trail Layers", Default = trail_stack, Min = 1, Max = 4, Rounding = 0, Callback = function(v) trail_stack = v; if skid_trail then sync_trail() end end })
+CharTab:AddDivider()
+
+CharTab:AddToggle("JumpCircleEnabled", { Text = "Jump Circle", Default = false, Callback = function(v) delulu = v; if not v then wipe_circles() elseif LocalPlayer.Character then hook_ring(LocalPlayer.Character) end end })
+	:AddColorPicker("JumpCircleColor", { Default = cooked, Title = "Jump Circle Color", Callback = function(c) cooked = c end })
+CharTab:AddDropdown("JumpCircleAssetSelection", { Text = "Circle Asset", Values = cap, Default = mid, Callback = function(v) mid = tostring(v); resolve_ring(mid) end })
+CharTab:AddSlider("JumpCircleSize", { Text = "Circle Size", Default = ratio, Min = 5, Max = 22, Rounding = 1, Callback = function(v) ratio = v end })
+CharTab:AddSlider("JumpCircleDuration", { Text = "Circle Duration", Default = aura_loss, Min = 0.25, Max = 1.6, Rounding = 2, Callback = function(v) aura_loss = v end })
+CharTab:AddSlider("JumpCircleSpin", { Text = "Spin Speed", Default = slap, Min = 0, Max = 540, Rounding = 0, Callback = function(v) slap = v end })
+CharTab:AddButton({
+	Text = "Test Jump Circle",
+	Func = function()
+		local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			local prev = delulu; delulu = true
+			pop_ring(hrp.Position - Vector3.new(0, 2.8, 0), Vector3.new(0, 1, 0))
+			delulu = prev
+		end
+	end,
+})
+
+-- ESP Controls (Full toggles synced with esp 2.txt)
+local P = ESP.Settings.Players
+local BB = P.BoundingBox
+
+ESPTab:AddToggle("ESPEnabled", { Text = "ESP Enabled", Default = P.Enabled, Callback = function(v) P.Enabled = v end })
+ESPTab:AddToggle("ESPLocalPlayer", { Text = "Local Player ESP", Default = P.LocalPlayer, Callback = function(v) P.LocalPlayer = v end })
+ESPTab:AddToggle("ESPTeamCheck", { Text = "Team Check", Default = P.TeamCheck, Callback = function(v) P.TeamCheck = v end })
+ESPTab:AddSlider("ESPRefreshRate", { Text = "Refresh Rate", Default = P.RefreshRate, Min = 15, Max = 144, Rounding = 0, Callback = function(v) P.RefreshRate = v end })
+ESPTab:AddSlider("ESPMaxDist", { Text = "Max Distance", Default = 2500, Min = 100, Max = 10000, Rounding = 0, Callback = function(v) P.MaxDistance = v >= 10000 and math_huge or v end })
+ESPTab:AddDivider()
+
+ESPTab:AddToggle("BoxEnabled", { Text = "Bounding Box", Default = BB.Enabled, Callback = function(v) BB.Enabled = v end })
+	:AddColorPicker("BoxColor1", { Default = BB.Color[1], Transparency = BB.Transparency[1], Callback = function(c, t) BB.Color[1] = c; BB.Transparency[1] = t or 0 end })
+	:AddColorPicker("BoxColor2", { Default = BB.Color[2], Transparency = BB.Transparency[2], Callback = function(c, t) BB.Color[2] = c; BB.Transparency[2] = t or 0 end })
+ESPTab:AddDropdown("BoxType", { Text = "Box Type", Values = { "2D", "Corner" }, Default = BB.Type, Callback = function(v) BB.Type = v end })
+ESPTab:AddToggle("BoxDynamic", { Text = "Dynamic Box", Default = BB.DynamicBox, Callback = function(v) BB.DynamicBox = v end })
+ESPTab:AddToggle("BoxAccessories", { Text = "Include Accessories", Default = BB.IncludeAccessories, Callback = function(v) BB.IncludeAccessories = v end })
+ESPTab:AddSlider("BoxRotation", { Text = "Box Gradient Rotation", Default = BB.Rotation, Min = 0, Max = 360, Rounding = 0, Callback = function(v) BB.Rotation = v end })
+ESPTab:AddToggle("BoxGlow", { Text = "Box Glow", Default = BB.Glow.Enabled, Callback = function(v) BB.Glow.Enabled = v end })
+	:AddColorPicker("BoxGlowC1", { Default = BB.Glow.Color[1], Transparency = BB.Glow.Transparency[1], Callback = function(c, t) BB.Glow.Color[1] = c; BB.Glow.Transparency[1] = t or 0.75 end })
+	:AddColorPicker("BoxGlowC2", { Default = BB.Glow.Color[2], Transparency = BB.Glow.Transparency[2], Callback = function(c, t) BB.Glow.Color[2] = c; BB.Glow.Transparency[2] = t or 0.75 end })
+ESPTab:AddToggle("BoxFill", { Text = "Box Fill", Default = BB.Fill.Enabled, Callback = function(v) BB.Fill.Enabled = v end })
+	:AddColorPicker("BoxFillC1", { Default = BB.Fill.Color[1], Transparency = BB.Fill.Transparency[1], Callback = function(c, t) BB.Fill.Color[1] = c; BB.Fill.Transparency[1] = t or 1 end })
+	:AddColorPicker("BoxFillC2", { Default = BB.Fill.Color[2], Transparency = BB.Fill.Transparency[2], Callback = function(c, t) BB.Fill.Color[2] = c; BB.Fill.Transparency[2] = t or 0.5 end })
+ESPTab:AddDivider()
+
+ESPTab:AddToggle("HealthBar", { Text = "Health Bar", Default = P.Bars.HealthBar.Enabled, Callback = function(v) P.Bars.HealthBar.Enabled = v end })
+	:AddColorPicker("HPColor1", { Default = P.Bars.HealthBar.Color[1], Callback = function(c) P.Bars.HealthBar.Color[1] = c end })
+	:AddColorPicker("HPColor2", { Default = P.Bars.HealthBar.Color[2], Callback = function(c) P.Bars.HealthBar.Color[2] = c end })
+	:AddColorPicker("HPColor3", { Default = P.Bars.HealthBar.Color[3], Callback = function(c) P.Bars.HealthBar.Color[3] = c end })
+ESPTab:AddToggle("HealthBarMovingGradient", { Text = "HP Moving Gradient", Default = P.Bars.HealthBar.MovingGradient, Callback = function(v) P.Bars.HealthBar.MovingGradient = v end })
+ESPTab:AddDropdown("HealthBarPos", { Text = "Health Bar Position", Values = { "Left", "Right", "Top", "Bottom" }, Default = P.Bars.HealthBar.Position, Callback = function(v) P.Bars.HealthBar.Position = v end })
+ESPTab:AddToggle("HealthBarText", { Text = "Health Text", Default = P.Bars.HealthBar.Text.Enabled, Callback = function(v) P.Bars.HealthBar.Text.Enabled = v end })
+ESPTab:AddToggle("HealthFollowBar", { Text = "Health Follow Bar", Default = P.Bars.HealthBar.Text.FollowBar, Callback = function(v) P.Bars.HealthBar.Text.FollowBar = v end })
+ESPTab:AddDivider()
+
+ESPTab:AddToggle("ArmorBar", { Text = "Armor Bar", Default = P.Bars.ArmorBar.Enabled, Callback = function(v) P.Bars.ArmorBar.Enabled = v end })
+	:AddColorPicker("ArmorColor1", { Default = P.Bars.ArmorBar.Color[1], Callback = function(c) P.Bars.ArmorBar.Color[1] = c end })
+	:AddColorPicker("ArmorColor2", { Default = P.Bars.ArmorBar.Color[2], Callback = function(c) P.Bars.ArmorBar.Color[2] = c end })
+	:AddColorPicker("ArmorColor3", { Default = P.Bars.ArmorBar.Color[3], Callback = function(c) P.Bars.ArmorBar.Color[3] = c end })
+ESPTab:AddToggle("ArmorBarHideIfNoArmor", { Text = "Hide If No Armor", Default = P.Bars.ArmorBar.HideIfNoArmor, Callback = function(v) P.Bars.ArmorBar.HideIfNoArmor = v end })
+ESPTab:AddToggle("ArmorBarMovingGradient", { Text = "Armor Moving Gradient", Default = P.Bars.ArmorBar.MovingGradient, Callback = function(v) P.Bars.ArmorBar.MovingGradient = v end })
+ESPTab:AddDropdown("ArmorBarPos", { Text = "Armor Bar Position", Values = { "Left", "Right", "Top", "Bottom" }, Default = P.Bars.ArmorBar.Position, Callback = function(v) P.Bars.ArmorBar.Position = v end })
+ESPTab:AddToggle("ArmorBarText", { Text = "Armor Text", Default = P.Bars.ArmorBar.Text.Enabled, Callback = function(v) P.Bars.ArmorBar.Text.Enabled = v end })
+
+ESPDisplayTab:AddDropdown("ESPFont", {
+	Text = "Font", Values = { "Tahoma", "Minecraftia", "Silkscreen", "SmallestPixel7" }, Default = P.Font,
+	Callback = function(v) P.Font = v; if v == "SmallestPixel7" and Options.ESPFontSize then Options.ESPFontSize:SetValue(9.5) end; ESP.RefreshStyle("Players") end,
+})
+ESPDisplayTab:AddSlider("ESPFontSize", { Text = "Font Size", Default = P.FontSize, Min = 8, Max = 24, Rounding = 1, Callback = function(v) P.FontSize = (P.Font == "SmallestPixel7") and 9.5 or v; ESP.RefreshStyle("Players") end })
+ESPDisplayTab:AddDropdown("ESPFontCase", { Text = "Font Case", Values = { "lowercase", "uppercase", "none" }, Default = P.FontType, Callback = function(v) P.FontType = v end })
+ESPDisplayTab:AddDivider()
+ESPDisplayTab:AddToggle("NameESP", { Text = "Name", Default = P.Name.Enabled, Callback = function(v) P.Name.Enabled = v end }):AddColorPicker("NameColor", { Default = P.Name.Color, Transparency = P.Name.Transparency, Callback = function(c, t) P.Name.Color = c; P.Name.Transparency = t or 0 end })
+ESPDisplayTab:AddToggle("TeamFlagESP", { Text = "Team Flag", Default = P.TeamFlag.Enabled, Callback = function(v) P.TeamFlag.Enabled = v end }):AddColorPicker("TeamFlagColor", { Default = P.TeamFlag.Color, Transparency = P.TeamFlag.Transparency, Callback = function(c, t) P.TeamFlag.Color = c; P.TeamFlag.Transparency = t or 0 end })
+ESPDisplayTab:AddToggle("TeamFlagUseTeamColor", { Text = "Use Team Color", Default = P.TeamFlag.UseTeamColor, Callback = function(v) P.TeamFlag.UseTeamColor = v end })
+ESPDisplayTab:AddToggle("NameUseDisplay", { Text = "Use Display Name", Default = P.Name.UseDisplay, Callback = function(v) P.Name.UseDisplay = v end })
+ESPDisplayTab:AddDropdown("NamePos", { Text = "Name Position", Values = { "Top", "Bottom", "Left", "Right" }, Default = P.Name.Position, Callback = function(v) P.Name.Position = v end })
+ESPDisplayTab:AddToggle("DistESP", { Text = "Distance", Default = P.Distance.Enabled, Callback = function(v) P.Distance.Enabled = v end }):AddColorPicker("DistColor", { Default = P.Distance.Color, Transparency = P.Distance.Transparency, Callback = function(c, t) P.Distance.Color = c; P.Distance.Transparency = t or 0 end })
+ESPDisplayTab:AddInput("DistSuffix", { Text = "Distance Suffix", Default = P.Distance.Ending, Callback = function(v) P.Distance.Ending = v end })
+ESPDisplayTab:AddToggle("WeaponESP", { Text = "Weapon", Default = P.Weapon.Enabled, Callback = function(v) P.Weapon.Enabled = v end }):AddColorPicker("WeaponColor", { Default = P.Weapon.Color, Transparency = P.Weapon.Transparency, Callback = function(c, t) P.Weapon.Color = c; P.Weapon.Transparency = t or 0 end })
+ESPDisplayTab:AddToggle("FlagsESP", { Text = "Flags", Default = P.Flags.Enabled, Callback = function(v) P.Flags.Enabled = v end }):AddColorPicker("FlagsColor", { Default = P.Flags.Color, Transparency = P.Flags.Transparency, Callback = function(c, t) P.Flags.Color = c; P.Flags.Transparency = t or 0 end })
+ESPDisplayTab:AddDivider()
+ESPDisplayTab:AddToggle("ChamsEnabled", { Text = "Chams", Default = P.Chams.Enabled, Callback = function(v) P.Chams.Enabled = v end })
+	:AddColorPicker("ChamsFill", { Default = P.Chams.Fill[1], Transparency = P.Chams.Fill[2], Callback = function(c, t) P.Chams.Fill[1] = c; P.Chams.Fill[2] = t or 0.5 end })
+	:AddColorPicker("ChamsOutline", { Default = P.Chams.Outline[1], Transparency = P.Chams.Outline[2], Callback = function(c, t) P.Chams.Outline[1] = c; P.Chams.Outline[2] = t or 0.5 end })
+ESPDisplayTab:AddDropdown("ChamsDepth", { Text = "Chams DepthMode", Values = { "AlwaysOnTop", "Occluded" }, Default = "AlwaysOnTop", Callback = function(v) P.Chams.DepthMode = Enum.HighlightDepthMode[v] end })
+
+-- ---- WORLD TAB ----
+local WorldLeft = Tabs.World:AddGroupbox({ Side = "Left", Name = "Lighting & Sky", IconName = "sun" })
+local WorldRight = Tabs.World:AddGroupbox({ Side = "Right", Name = "Atmosphere & Camera", IconName = "cloud" })
+
+WorldLeft:AddSlider("WorldClockTime", { Text = "Clock Time", Default = Lighting.ClockTime, Min = 0, Max = 24, Rounding = 1, Callback = function(v) Lighting.ClockTime = v end })
+WorldLeft:AddToggle("WorldAmbientEnabled", { Text = "Ambient", Default = false, Callback = function(v) if v and Options.WorldAmbientColor then Lighting.Ambient = Options.WorldAmbientColor.Value end end }):AddColorPicker("WorldAmbientColor", { Default = Lighting.Ambient, Callback = function(c) Lighting.Ambient = c end })
+WorldLeft:AddToggle("WorldOutdoorEnabled", { Text = "Outdoor Ambient", Default = false, Callback = function(v) if v and Options.WorldOutdoorColor then Lighting.OutdoorAmbient = Options.WorldOutdoorColor.Value end end }):AddColorPicker("WorldOutdoorColor", { Default = Lighting.OutdoorAmbient, Callback = function(c) Lighting.OutdoorAmbient = c end })
+WorldLeft:AddToggle("WorldSkyboxEnabled", { Text = "Custom Skybox", Default = false, Callback = function(v) sky_on = v; sync_sky() end })
+WorldLeft:AddDropdown("WorldSkyboxPreset", { Text = "Skybox", Values = { "Minecraft", "Minecraft 2", "dark star", "snow", "realistic", "solid black", "blue" }, Default = "Minecraft", Callback = function(v) sky_pick = v; sync_sky() end })
+WorldLeft:AddDivider()
+WorldLeft:AddToggle("WorldWeatherEnabled", { Text = "Weather", Default = false, Callback = function(v) weather_state.enabled = v; if v then start_weather() else stop_weather() end end }):AddColorPicker("WorldWeatherColor", { Default = weather_state.color, Callback = function(c) weather_state.color = c; apply_weather_params() end })
+WorldLeft:AddDropdown("WorldWeatherType", { Text = "Weather Type", Values = { "rain", "snow", "light rain" }, Default = weather_state.type, Callback = function(v) weather_state.type = v; if weather_state.enabled then start_weather() end end })
+WorldLeft:AddSlider("WorldWeatherAmount", { Text = "Weather Amount", Default = weather_state.amount, Min = 0.1, Max = 3.0, Rounding = 2, Callback = function(v) weather_state.amount = v; apply_weather_params() end })
+WorldLeft:AddSlider("WorldSnowSize", { Text = "Snow Size", Default = weather_state.snow_size, Min = 0.2, Max = 5.0, Rounding = 2, Callback = function(v) weather_state.snow_size = v; apply_weather_params() end })
+WorldLeft:AddSlider("WorldWeatherRate", { Text = "Weather Rate", Default = weather_state.rate, Min = 100, Max = 5000, Rounding = 0, Callback = function(v) weather_state.rate = v; apply_weather_params() end })
+WorldLeft:AddSlider("WorldWeatherSpeed", { Text = "Speed Timescale", Default = weather_state.speed_scale, Min = 0.1, Max = 5.0, Rounding = 2, Callback = function(v) weather_state.speed_scale = v; apply_weather_params() end })
+
+WorldRight:AddToggle("WorldAtmosEnabled", { Text = "Atmosphere", Default = false, Callback = function(v) fog_on = v; sync_atmos() end }):AddColorPicker("WorldAtmosColor", { Default = fog_tint, Callback = function(c) fog_tint = c; sync_atmos() end })
+WorldRight:AddToggle("WorldAtmosDecayEnabled", { Text = "Decay", Default = true, Callback = function() sync_atmos() end }):AddColorPicker("WorldAtmosDecayColor", { Default = fog_decay, Callback = function(c) fog_decay = c; sync_atmos() end })
+WorldRight:AddSlider("WorldAtmosGlare", { Text = "Glare", Default = fog_glare, Min = 0.1, Max = 10, Rounding = 1, Callback = function(v) fog_glare = v; sync_atmos() end })
+WorldRight:AddSlider("WorldAtmosHaze", { Text = "Haze", Default = fog_haze, Min = 0.1, Max = 10, Rounding = 1, Callback = function(v) fog_haze = v; sync_atmos() end })
+WorldRight:AddSlider("WorldAtmosOffset", { Text = "Offset", Default = fog_off, Min = 0.01, Max = 1, Rounding = 2, Callback = function(v) fog_off = v; sync_atmos() end })
+WorldRight:AddSlider("WorldAtmosDensity", { Text = "Density", Default = fog_dense, Min = 0.01, Max = 1, Rounding = 2, Callback = function(v) fog_dense = v; sync_atmos() end })
+WorldRight:AddDivider()
+WorldRight:AddSlider("WorldCustomFOV", { Text = "Custom FOV", Default = fov_drip, Min = 70, Max = 120, Rounding = 0, Callback = function(v) fov_drip = v; if Workspace.CurrentCamera then Workspace.CurrentCamera.FieldOfView = v end end })
+WorldRight:AddToggle("WorldMotionBlur", { Text = "Motion Blur", Default = false, Callback = function(v) blur_on = v end })
+WorldRight:AddSlider("WorldMotionBlurIntensity", { Text = "Motion Blur Intensity", Default = blur_pow, Min = 0.5, Max = 5.0, Rounding = 1, Callback = function(v) blur_pow = v end })
+WorldRight:AddSlider("WorldFpsCap", { Text = "FPS Cap", Default = 60, Min = 60, Max = 999, Rounding = 0, Callback = function(v) if setfpscap then pcall(setfpscap, v) end end })
+
+-- ---- UI SETTINGS & UNLOAD ----
+local function fullUnload()
+	visualLoopRunning = false
+	wipe_spit(); wipe_trail(); wipe_circles(); wipe_hooks(); yeet_hat(); restore_all_tracked_tools(); stop_weather()
+	for _, c in ipairs(ScriptConnections) do pcall(function() c:Disconnect() end) end
+	table.clear(ScriptConnections)
+	if getgenv().ESP and getgenv().ESP.Unload then pcall(function() getgenv().ESP.Unload() end) end
+	pcall(function() Library:Unload() end)
+end
+
+Library:OnUnload(function()
+	visualLoopRunning = false
+	wipe_spit(); wipe_trail(); wipe_circles(); wipe_hooks(); yeet_hat(); restore_all_tracked_tools(); stop_weather()
+	if getgenv().ESP and getgenv().ESP.Unload then pcall(function() getgenv().ESP.Unload() end) end
+end)
+
+local MenuGroup = Tabs["UI Settings"]:AddGroupbox({ Side = "Left", Name = "Menu", IconName = "wrench" })
+MenuGroup:AddLabel("UI Author: xqmt / swiftly")
+MenuGroup:AddToggle("KeybindMenuOpen", {
+	Text = "Keybind list",
+	Default = (Library.KeybindFrame and Library.KeybindFrame.Visible) or false,
+	Callback = function(v) if Library.KeybindFrame then Library.KeybindFrame.Visible = v end end,
+})
+MenuGroup:AddDropdown("NotificationSide", { Text = "Notification side", Values = { "Left", "Right" }, Default = "Right", Callback = function(v) Library:SetNotifySide(v) end })
+MenuGroup:AddDivider()
+MenuGroup:AddLabel("Menu bind"):AddKeyPicker("MenuKeybind", { Default = "RightShift", NoUI = true, Text = "Menu keybind" })
+MenuGroup:AddButton({ Text = "Unload All", Risky = true, HoldToConfirm = 0.8, Func = fullUnload })
+
+Library.ToggleKeybind = Options.MenuKeybind
+
+pcall(function()
+	if ThemeManager and SaveManager then
+		ThemeManager:SetLibrary(Library)
+		SaveManager:SetLibrary(Library)
+		SaveManager:IgnoreThemeSettings()
+		SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
+		ThemeManager:SetFolder("ninja_argon")
+		SaveManager:SetFolder("ninja_argon/configs")
+		SaveManager:BuildConfigSection(Tabs["UI Settings"])
+		ThemeManager:ApplyToTab(Tabs["UI Settings"])
+		SaveManager:LoadAutoloadConfig()
+	end
+end)
+
+Library:Notify({ Title = "ninja", Description = "Argon UI + Visuals + ESP loaded.", Time = 4, Type = "Success" })
